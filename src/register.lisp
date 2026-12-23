@@ -11,7 +11,7 @@
 
 (defclass cpu-register ()
   ((name  :initarg  :name  :initform (error "Must provide a name") :reader   name)
-   (value :initarg  :value :initform nil                           :accessor value)))
+   (value :initarg  :value :initform "0"                           :accessor value)))
 
 (defmethod print-object ((reg cpu-register) stream)
   (print-unreadable-object (reg stream)

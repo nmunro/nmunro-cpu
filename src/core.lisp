@@ -17,15 +17,19 @@
    (stack-pointer   :initarg :sp        :initform 0                                :accessor sp))
   (:documentation "A core provides a way to dispatch execute methods on specialist modules"))
 
-(defgeneric fetch (core memory)
-  (:documentation "Fetches the next instruction"))
+(defgeneric fetch (core)
+  (:documentation "Fetches the next instruction")
+  (:method ((core cpu))
+    (let ((random-register (nth (random 16) (registers core)))
+          (random-value (random 1024)))
+      (cpu/register:set-value random-register random-value))))
 
-(defgeneric decode (core memory)
+(defgeneric decode (core)
   (:documentation "Decodes the next instruction"))
 
-(defgeneric update-pc (core memory)
+(defgeneric update-pc (core)
   (:documentation "Updates the program counter"))
 
-(defgeneric execute (core memory)
+(defgeneric execute (core)
   (:documentation "Executes the instruction"))
 

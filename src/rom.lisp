@@ -4,11 +4,22 @@
 
 (in-package #:cpu/rom)
 
-(defparameter *line-offsets* (list "00" "05" "0A" "0F" "14" "19" "1E" "23" "28" "2D" "32" "37" "3C" "41" "46" "4B" "50" "55" "5A" "5F" "64" "69" "6E" "73" "78"))
+(defparameter *line-offsets* (list #x000 #x050 #x0A0 #x0F0
+                                   #x140 #x190 #x1E0 #x230
+                                   #x280 #x2D0 #x320 #x370
+                                   #x3C0 #x410 #x460 #x4B0
+                                   #x500 #x550 #x5A0 #x5F0
+                                   #x640 #x690 #x6E0 #x730
+                                   #x780))
+
+(defun display-line (line counter)
+  (loop :for char :across line
+        :for num = (+ (nth counter *line-offsets*) 8) :then (1+ num)
+        :do (cpu/memory:write-memory num (char-code (character char)))))
 
 
 (defun init ()
   (let ((lines (uiop:read-file-lines #p"~/dev/common-lisp/cpu/data/boot.txt")))
     (loop :for line :in lines
-          :for counter = 1 :then (1+ counter)
-          :do (cpu/memory:write-memory (nth counter *line-offsets*) "8" line))))
+          :for line-counter = 1 :then (1+ line-counter)
+          :do (display-line line line-counter))))

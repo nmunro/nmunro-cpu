@@ -7,10 +7,11 @@
   :components ((:module "src"
                 :components
                 ((:file "utils")
+                 (:file "register")
                  (:file "core")
                  (:file "instruction-set")
-                 (:file "register")
                  (:file "memory")
+                 (:file "mmu")
                  (:file "rom")
                  (:file "main"))))
   :description "A custom cpu"

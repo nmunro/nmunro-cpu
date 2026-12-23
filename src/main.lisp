@@ -39,11 +39,11 @@
   (loop :for x :from 2 :to 28 :do (charms:write-string-at-point win "|" (- screen-width 85) x))
 
   (let ((starting-offset `(,(- screen-width 84) 3))
-        (data (cpu/memory:read-memory "00" "0" :count 2048))
+        (data (loop :for x :from #x000 :to #x800 :collect (cpu/memory:read-memory x)))
         (counter 0))
     (dotimes (y 25)
       (dotimes (x 80)
-        (let ((memory-cell (nth counter data)))
+        (let ((memory-cell (code-char (nth counter data))))
           (charms:write-string-at-point win (string memory-cell) (+ (car starting-offset) x) (+ (cadr starting-offset) y))
           (incf counter)))))
   (loop :for x :from 2 :to 28 :do (charms:write-string-at-point win "|" (- screen-width 4) x)))
@@ -64,6 +64,12 @@
            (win-a (charms:make-window w h 0 0))
            (win-b (charms:make-window w h 999 999)) ; parked off-screen initially
            (active-idx 0))
+      (charms:enable-non-blocking-mode win-a)
+      (charms:enable-non-blocking-mode win-b)
+
+      (charms/ll:wtimeout (charms::window-pointer win-a) 250)
+      (charms/ll:wtimeout (charms::window-pointer win-b) 250)
+
       (unwind-protect
            (loop
              (let ((active-win (if (zerop active-idx) win-a win-b))
@@ -74,17 +80,50 @@
                ;; Clear screen so old characters from the previous window don't linger
                (charms:clear-window charms:*standard-window*)
                (charms:refresh-window charms:*standard-window*)
+
+               ;; @TODO implement fetch/execute cycle
+               (cpu/core:fetch *cpu*)
+
                (if (zerop active-idx)
                    (draw-card
                     win-a (format nil "Display + Registers (Active * Tab to swap) (~A/~A)" screen-width screen-height)
                     (lambda (win)
                       (charms:write-string-at-point win (format nil "PC: ~A | SP: ~A" (cpu/core:pc *cpu*) (cpu/core:sp *cpu*)) 2 2)
-                      (charms:write-string-at-point win "r0: 00   | r1: 00" 2 4)
-                      (charms:write-string-at-point win "r2: 00   | r3: 00" 2 6)
-                      (charms:write-string-at-point win "r4: 00   | r5: 00" 2 8)
-                      (charms:write-string-at-point win "r6: 00   | r7: 00" 2 10)
+
+                      (charms:write-string-at-point win (format nil "r0: ~A   | r1: ~A"
+                                                                (cpu/register:get-value (nth 0 (cpu/core:registers *cpu*)))
+                                                                (cpu/register:get-value (nth 1 (cpu/core:registers *cpu*)))) 2 4)
+
+                      (charms:write-string-at-point win (format nil "r2: ~A   | r3: ~A"
+                                                                (cpu/register:get-value (nth 2 (cpu/core:registers *cpu*)))
+                                                                (cpu/register:get-value (nth 3 (cpu/core:registers *cpu*)))) 2 6)
+
+                      (charms:write-string-at-point win (format nil "r4: ~A   | r5: ~A"
+                                                                (cpu/register:get-value (nth 4 (cpu/core:registers *cpu*)))
+                                                                (cpu/register:get-value (nth 5 (cpu/core:registers *cpu*)))) 2 8)
+
+                      (charms:write-string-at-point win (format nil "r6: ~A   | r7: ~A"
+                                                                (cpu/register:get-value (nth 6 (cpu/core:registers *cpu*)))
+                                                                (cpu/register:get-value (nth 7 (cpu/core:registers *cpu*)))) 2 10)
+
+                      (charms:write-string-at-point win (format nil "r8: ~A   | r9: ~A"
+                                                                (cpu/register:get-value (nth 8 (cpu/core:registers *cpu*)))
+                                                                (cpu/register:get-value (nth 9 (cpu/core:registers *cpu*)))) 2 12)
+
+                      (charms:write-string-at-point win (format nil "r10: ~A   | r11: ~A"
+                                                                (cpu/register:get-value (nth 10 (cpu/core:registers *cpu*)))
+                                                                (cpu/register:get-value (nth 11 (cpu/core:registers *cpu*)))) 2 14)
+
+                      (charms:write-string-at-point win (format nil "r12: ~A   | r13: ~A"
+                                                                (cpu/register:get-value (nth 12 (cpu/core:registers *cpu*)))
+                                                                (cpu/register:get-value (nth 13 (cpu/core:registers *cpu*)))) 2 16)
+
+                      (charms:write-string-at-point win (format nil "r14: ~A   | r15: ~A"
+                                                                (cpu/register:get-value (nth 14 (cpu/core:registers *cpu*)))
+                                                                (cpu/register:get-value (nth 15 (cpu/core:registers *cpu*)))) 2 18)
+
                       (draw-memory win screen-width screen-height)
-                      (charms:write-string-at-point win "Press Tab to swap to Memory, q to quit." 2 30)))
+                      (charms:write-string-at-point win "Press Tab to swap to Memory, q to quit." 2 (- h 2))))
 
                    (draw-card
                     win-b "Memory (Active * Tab to swap)"
