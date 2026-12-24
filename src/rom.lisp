@@ -18,8 +18,11 @@
         :do (cpu/memory:write-memory num (char-code (character char)))))
 
 
-(defun init ()
+(defun init (cpu)
   (let ((lines (uiop:read-file-lines #p"~/dev/common-lisp/cpu/data/boot.txt")))
     (loop :for line :in lines
           :for line-counter = 1 :then (1+ line-counter)
-          :do (display-line line line-counter))))
+          :do (display-line line line-counter)))
+
+  (setf (cpu/core:sp cpu) #x800)
+  (setf (cpu/core:pc cpu) #xC00))

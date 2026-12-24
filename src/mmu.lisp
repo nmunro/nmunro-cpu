@@ -5,31 +5,26 @@
 
 (in-package #:cpu/mmu)
 
-(defparameter *video-memory* #x000)
-(defparameter *stack-memory* #x800)
-(defparameter *user-memory* #xC00)
+(define-condition memory-out-of-bounds (error)
+  ((mode :initarg :mode :reader mode)))
 
 (defun memory-mode (addr)
+  (check-type addr (integer #x000 #xFFF))
   (etypecase addr
-    ((integer #x0 #x7FF) :video)
+    ((integer #x000 #x7FF) :video)
     ((integer #x800 #xBFF) :stack)
     ((integer #xC00 #xFFF) :user)))
 
-(defun translate-to-grid (addr)
-  (check-type addr (integer 0 4095))
+(defun read-address (addr address-mode)
   (let ((mode (memory-mode addr)))
-    (multiple-value-bind (q r)
-      (floor addr 16)
-    (values (list (format nil "~2,'0X" q) (format nil "~1,'0X" r)) mode))))
+    (unless (eql mode address-mode)
+      (error 'memory-out-of-bounds :mode mode))
 
-(defun read-address (addr)
-  (let ((addr (translate-to-grid addr)))
-    addr))
+    (cpu/memory:read-memory addr)))
 
-(defun write-address (addr value)
-  (let ((addr (translate-to-grid addr)))
-    addr))
+(defun write-address (addr address-mode value)
+  (let ((mode (memory-mode addr)))
+    (unless (eql mode address-mode)
+      (error 'memory-out-of-bounds :mode mode))
 
-(translate-to-grid #x000)
-(translate-to-grid #x800)
-(translate-to-grid #xC00)
+    (cpu/memory:write-memory addr value)))

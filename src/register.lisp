@@ -11,11 +11,12 @@
 
 (defclass cpu-register ()
   ((name  :initarg  :name  :initform (error "Must provide a name") :reader   name)
-   (value :initarg  :value :initform "0"                           :accessor value)))
+   (width :initarg  :width :initform 16                            :reader   width)
+   (value :initarg  :value :initform 0                             :accessor value)))
 
 (defmethod print-object ((reg cpu-register) stream)
   (print-unreadable-object (reg stream)
-    (format stream "~A: ~A" (name reg) (value reg))))
+    (format stream "~A: ~5,'0D" (name reg) (value reg))))
 
 (defun make-register (num)
   (make-instance 'cpu-register :name (format nil "r~A" num)))
@@ -24,6 +25,7 @@
   (loop :for x :from 0 :to (1- num) :collect (make-register x)))
 
 (defun set-value (register value)
+  (check-type value (or (signed-byte 16) (unsigned-byte 16)))
   (setf (value register) value))
 
 (defun get-value (register)
