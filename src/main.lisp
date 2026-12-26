@@ -31,58 +31,117 @@
   "Move WIN to (TOP, LEFT) in ncurses coordinates."
   (charms/ll:mvwin (charms::window-pointer win) top left))
 
-(defun draw-registers (win screen-width screen-height)
-  (declare (ignore screen-width))
-  (declare (ignore screen-height))
+(defun draw-box (win left top inner-w inner-h &optional title)
+  "Draw a bordered box with an optional TITLE starting at (LEFT, TOP)."
+  (let* ((top-border
+           (if (and title (> inner-w (+ (length title) 2)))
+               (concatenate 'string "+-" title
+                            (make-string (- inner-w (length title) 1) :initial-element #\-)
+                            "+")
+               (concatenate 'string "+" (make-string inner-w :initial-element #\-) "+")))
+         (bottom-border
+           (concatenate 'string "+" (make-string inner-w :initial-element #\-) "+"))
+         (right (+ left inner-w 1))
+         (bottom (+ top inner-h 1)))
+    (charms:write-string-at-point win top-border left top)
+    (charms:write-string-at-point win bottom-border left bottom)
+    (loop :for y :from (1+ top) :to (+ top inner-h)
+          :do (charms:write-string-at-point win "|" left y)
+              (charms:write-string-at-point win "|" right y))
+    bottom))
 
-  (charms:write-string-at-point win (format nil "r0: ~5,'0D  | r1: ~5,'0D"
-    (cpu/register:get-value (nth 0 (cpu/core:registers *cpu*)))
-    (cpu/register:get-value (nth 1 (cpu/core:registers *cpu*)))) 2 4)
-
-  (charms:write-string-at-point win (format nil "r2: ~5,'0D  | r3: ~5,'0D"
-    (cpu/register:get-value (nth 2 (cpu/core:registers *cpu*)))
-    (cpu/register:get-value (nth 3 (cpu/core:registers *cpu*)))) 2 6)
-
-  (charms:write-string-at-point win (format nil "r4: ~5,'0D  | r5: ~5,'0D"
-    (cpu/register:get-value (nth 4 (cpu/core:registers *cpu*)))
-    (cpu/register:get-value (nth 5 (cpu/core:registers *cpu*)))) 2 8)
-
-  (charms:write-string-at-point win (format nil "r6: ~5,'0D  | r7: ~5,'0D"
-    (cpu/register:get-value (nth 6 (cpu/core:registers *cpu*)))
-    (cpu/register:get-value (nth 7 (cpu/core:registers *cpu*)))) 2 10)
-
-  (charms:write-string-at-point win (format nil "r8: ~5,'0D  | r9: ~5,'0D"
-    (cpu/register:get-value (nth 8 (cpu/core:registers *cpu*)))
-    (cpu/register:get-value (nth 9 (cpu/core:registers *cpu*)))) 2 12)
-
-  (charms:write-string-at-point win (format nil "r10: ~5,'0D | r11: ~5,'0D"
-    (cpu/register:get-value (nth 10 (cpu/core:registers *cpu*)))
-    (cpu/register:get-value (nth 11 (cpu/core:registers *cpu*)))) 2 14)
-
-  (charms:write-string-at-point win (format nil "r12: ~5,'0D | r13: ~5,'0D"
-    (cpu/register:get-value (nth 12 (cpu/core:registers *cpu*)))
-    (cpu/register:get-value (nth 13 (cpu/core:registers *cpu*)))) 2 16)
-
-  (charms:write-string-at-point win (format nil "r14: ~5,'0D | r15: ~5,'0D"
-    (cpu/register:get-value (nth 14 (cpu/core:registers *cpu*)))
-    (cpu/register:get-value (nth 15 (cpu/core:registers *cpu*)))) 2 18))
+(defun right-column-width (screen-width left)
+  "Return (VALUES BYTES-PER-ROW INNER-W) for the right-hand panels."
+  (let* ((max-box-w (- screen-width left 2))
+         (bytes-per-row (cond ((>= max-box-w 88) 32)
+                              ((>= max-box-w 48) 16)
+                              ((>= max-box-w 28) 8)
+                              (t 0)))
+         (inner-w (if (plusp bytes-per-row)
+                      (+ 4 (* (/ bytes-per-row 2) 5) 2)
+                      0)))
+    (values bytes-per-row inner-w)))
 
 (defun draw-memory (win screen-width screen-height)
-  (declare (ignore screen-height))
-  (charms:write-string-at-point win (make-string 81 :initial-element #\-) (- screen-width 84) 2)
-  (charms:write-string-at-point win (make-string 81 :initial-element #\-) (- screen-width 85) 28)
+  (declare (ignore screen-width screen-height))
+  (let ((left 2)
+        (top 2))
+    (draw-box win left top 80 24 " Display (80x24) ")
+    (let ((data (loop :for x :from #x000 :to #x7FF
+                      :collect (cpu/mmu:read-address x :video)))
+          (counter 0))
+      (dotimes (y 24)
+        (dotimes (x 80)
+          (let ((memory-cell (code-char (nth counter data))))
+            (charms:write-string-at-point win (string memory-cell) (+ left 1 x) (+ top 1 y))
+            (incf counter)))))))
 
-  (loop :for x :from 2 :to 28 :do (charms:write-string-at-point win "|" (- screen-width 85) x))
+(defun draw-help (win screen-width screen-height)
+  (declare (ignore screen-width))
+  (let* ((left 2)
+         (top 29)
+         (max-bottom (- screen-height 3))
+         (inner-h (- max-bottom top 1)))
+    (when (plusp inner-h)
+      (draw-box win left top 80 inner-h " Help ")
+      (let ((lines '("Tab : Swap between Display and Memory views"
+                     "q   : Quit")))
+        (loop :for line :in lines
+              :for row :from 0
+              :while (< row inner-h)
+              :do (charms:write-string-at-point win line (+ left 2) (+ top 1 row)))))))
 
-  (let ((starting-offset `(,(- screen-width 84) 3))
-        (data (loop :for x :from #x000 :to #x7FF :collect (cpu/mmu:read-address x :video)))
-        (counter 0))
-    (dotimes (y 25)
-      (dotimes (x 80)
-        (let ((memory-cell (code-char (nth counter data))))
-          (charms:write-string-at-point win (string memory-cell) (+ (car starting-offset) x) (+ (cadr starting-offset) y))
-          (incf counter)))))
-  (loop :for x :from 2 :to 28 :do (charms:write-string-at-point win "|" (- screen-width 4) x)))
+(defun draw-registers (win left top inner-w screen-height)
+  "Draw the bordered Registers panel and return its bottom row Y."
+  (let* ((regs (cpu/core:registers *cpu*))
+         (cols 4)
+         (reg-rows (ceiling (length regs) cols))
+         (inner-h (1+ reg-rows))
+         (max-bottom (- screen-height 3))
+         (sep (if (>= inner-w 76) "     |     " " | ")))
+    (when (and (plusp inner-w) (<= (+ top inner-h 1) max-bottom))
+      (let ((bottom (draw-box win left top inner-w inner-h " Registers "))
+            (pc-sp (format nil "PC: #x~3,'0X (~D)   |   SP: #x~3,'0X (~D)"
+                           (cpu/core:pc *cpu*) (cpu/core:pc *cpu*)
+                           (cpu/core:sp *cpu*) (cpu/core:sp *cpu*))))
+        (charms:write-string-at-point win (subseq pc-sp 0 (min (length pc-sp) (- inner-w 2)))
+                                      (+ left 2) (+ top 1))
+        (dotimes (row reg-rows)
+          (let ((line
+                  (with-output-to-string (s)
+                    (dotimes (col cols)
+                      (let ((idx (+ (* row cols) col)))
+                        (when (< idx (length regs))
+                          (when (plusp col)
+                            (write-string sep s))
+                          (format s "~4A ~5,'0D"
+                                  (format nil "r~D:" idx)
+                                  (cpu/register:get-value (nth idx regs)))))))))
+            (charms:write-string-at-point win (subseq line 0 (min (length line) (- inner-w 2)))
+                                          (+ left 2) (+ top 2 row))))
+        bottom))))
+
+(defun draw-stack (win left top bytes-per-row inner-w screen-height)
+  (let* ((max-bottom (- screen-height 3))
+         (max-rows (max 0 (- max-bottom top 1)))
+         (total-rows (if (plusp bytes-per-row)
+                         (ceiling 1024 bytes-per-row)
+                         0))
+         (visible-rows (min max-rows total-rows)))
+    (when (and (plusp bytes-per-row) (plusp visible-rows))
+      (draw-box win left top inner-w visible-rows " Stack (#x800..#xBFF) ")
+      (dotimes (row visible-rows)
+        (let* ((y (+ top 1 row))
+               (base-addr (+ #x800 (* row bytes-per-row)))
+               (row-end (min #xBFF (+ base-addr bytes-per-row -1)))
+               (line
+                 (with-output-to-string (s)
+                   (format s "~3,'0X:" base-addr)
+                   (loop :for addr :from base-addr :to row-end :by 2
+                         :do (format s " ~2,'0X~2,'0X"
+                                     (cpu/mmu:read-address addr :stack)
+                                     (cpu/mmu:read-address (1+ addr) :stack))))))
+          (charms:write-string-at-point win line (+ left 2) y))))))
 
 (defun main ()
   (cpu/rom:init *cpu*)
@@ -120,13 +179,15 @@
 
                (if (zerop active-idx)
                    (draw-card
-                    win-a (format nil "Display + Registers (Active * Tab to swap) (~A/~A)" screen-width screen-height)
+                    win-a (format nil "Display + Registers + Stack (Active * Tab to swap) (~A/~A)" screen-width screen-height)
                     (lambda (win)
-                      (charms:write-string-at-point win (format nil "PC: ~A | SP: ~A" (cpu/core:pc *cpu*) (cpu/core:sp *cpu*)) 2 2)
-
-                      (draw-registers win screen-width screen-height)
                       (draw-memory win screen-width screen-height)
-                      (charms:write-string-at-point win "Press Tab to swap to Memory, q to quit." 2 (- h 2))))
+                      (draw-help win screen-width screen-height)
+                      (multiple-value-bind (bytes-per-row right-inner-w)
+                          (right-column-width screen-width 86)
+                        (let ((reg-bottom (draw-registers win 86 2 right-inner-w screen-height)))
+                          (when reg-bottom
+                            (draw-stack win 86 (+ reg-bottom 2) bytes-per-row right-inner-w screen-height))))))
 
                    (draw-card
                     win-b "Memory (Active * Tab to swap)"
@@ -137,7 +198,7 @@
 
                (let ((ch (charms:get-char active-win :ignore-error t)))
                  (cond
-                   ((member ch '(#\q #\Q)) (return))
+                   ((member ch '(#\q #\Q)) (uiop:quit))
                    ((eql ch #\Tab)
                     (setf active-idx (- 1 active-idx)))))))
         (charms:destroy-window win-b)

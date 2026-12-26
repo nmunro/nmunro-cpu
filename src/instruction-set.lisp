@@ -1,17 +1,23 @@
-(uiop:define-package cpu/pipeline
+(uiop:define-package cpu/instruction-set
   (:use #:cl))
 
-(in-package #:cpu/pipeline)
+(in-package #:cpu/instruction-set)
 
 
-(defun fetch ()
+(defun halt ()
   nil)
 
-(defun decode ()
+(defun noop ()
   nil)
 
-(defun update-pc ()
+(defun add ()
   nil)
 
-(defun execute ()
+(defun sub ()
+  nil)
+
+(defun mul ()
+  nil)
+
+(defun div ()
   nil)
