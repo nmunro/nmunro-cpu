@@ -198,7 +198,7 @@
 
                (let ((ch (charms:get-char active-win :ignore-error t)))
                  (cond
-                   ((member ch '(#\q #\Q)) (uiop:quit))
+                   ((member ch '(#\q #\Q)) (return))
                    ((eql ch #\Tab)
                     (setf active-idx (- 1 active-idx)))))))
         (charms:destroy-window win-b)

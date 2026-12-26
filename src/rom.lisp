@@ -9,8 +9,7 @@
                                    #x280 #x2D0 #x320 #x370
                                    #x3C0 #x410 #x460 #x4B0
                                    #x500 #x550 #x5A0 #x5F0
-                                   #x640 #x690 #x6E0 #x730
-                                   #x77F))
+                                   #x640 #x690 #x6E0 #x730))
 
 (defun display-line (line counter)
   (loop :for char :across line

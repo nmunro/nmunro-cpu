@@ -8,10 +8,10 @@
                 :components
                 ((:file "utils")
                  (:file "register")
-                 (:file "core")
-                 (:file "instruction-set")
                  (:file "memory")
                  (:file "mmu")
+                 (:file "core")
+                 (:file "instruction-set")
                  (:file "rom")
                  (:file "main"))))
   :description "A custom cpu"

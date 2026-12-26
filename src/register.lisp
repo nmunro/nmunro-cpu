@@ -9,17 +9,17 @@
 (in-package #:cpu/register)
 
 
-(defclass cpu-register ()
+(defclass register ()
   ((name  :initarg  :name  :initform (error "Must provide a name") :reader   name)
    (width :initarg  :width :initform 16                            :reader   width)
    (value :initarg  :value :initform 0                             :accessor value)))
 
-(defmethod print-object ((reg cpu-register) stream)
+(defmethod print-object ((reg register) stream)
   (print-unreadable-object (reg stream)
     (format stream "~A: ~5,'0D" (name reg) (value reg))))
 
 (defun make-register (num)
-  (make-instance 'cpu-register :name (format nil "r~A" num)))
+  (make-instance 'register :name (format nil "r~A" num)))
 
 (defun make-registers (num)
   (loop :for x :from 0 :to (1- num) :collect (make-register x)))
