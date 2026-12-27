@@ -5,6 +5,8 @@
            #:sp
            #:zero
            #:overflow
+           #:decode
+           #:execute
            #:halt
            #:status
            #:registers
@@ -64,26 +66,22 @@
             (cpu/mmu:read-address (+ (pc core) 2) :user)
             (cpu/mmu:read-address (+ (pc core) 3) :user))))
 
-(defgeneric decode (core operator arg1 arg2 arg3)
-  (:documentation "Decodes the next instruction")
-  (:method ((core cpu) operator arg1 arg2 arg3)
-    (cpu/instruction-set:lookup operator)))
+(defgeneric decode (core operator)
+  (:documentation "Decodes the next instruction"))
 
 (defgeneric update-pc (core)
   (:documentation "Updates the program counter")
   (:method ((core cpu))
     (setf (pc core) (+ (pc core) 4))))
 
-(defgeneric execute (core operand arg1 arg2 arg3)
-  (:documentation "Executes the instruction")
-  (:method ((core cpu) operand arg1 arg2 arg3)
-    (funcall operand arg1 arg2 arg3)))
+(defgeneric execute (core op arg1 arg2 arg3)
+  (:documentation "Executes the instruction"))
 
 (defgeneric run (cpu)
   (:documentation "Runs the cpu loop")
   (:method ((core cpu))
     (multiple-value-bind (operator arg1 arg2 arg3)
         (fetch core)
-      (let ((decoded (decode core operator arg1 arg2 arg3)))
+      (let ((operator (decode core operator)))
         (update-pc core)
-        (execute core decoded arg1 arg2 arg3)))))
+        (execute core operator arg1 arg2 arg3)))))

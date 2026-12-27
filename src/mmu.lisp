@@ -1,12 +1,16 @@
 (uiop:define-package cpu/mmu
   (:use #:cl)
   (:export #:read-address
-           #:write-address))
+           #:write-address
+           #:memory-out-of-bounds-error))
 
 (in-package #:cpu/mmu)
 
-(define-condition memory-out-of-bounds (error)
-  ((mode :initarg :mode :reader mode)))
+(define-condition memory-out-of-bounds-error (error)
+  ((mode :initarg :mode :reader mode))
+  (:report (lambda (c stream)
+             (declare (ignore c))
+             (format stream "Memory Out Of Bounds"))))
 
 (defun memory-mode (addr)
   (check-type addr (integer #x000 #xFFF))
@@ -18,13 +22,13 @@
 (defun read-address (addr address-mode)
   (let ((mode (memory-mode addr)))
     (unless (eql mode address-mode)
-      (error 'memory-out-of-bounds :mode mode))
+      (error 'memory-out-of-bounds-error :mode mode))
 
     (cpu/memory:read-memory addr)))
 
 (defun write-address (addr address-mode value)
   (let ((mode (memory-mode addr)))
     (unless (eql mode address-mode)
-      (error 'memory-out-of-bounds :mode mode))
+      (error 'memory-out-of-bounds-error :mode mode))
 
     (cpu/memory:write-memory addr value)))

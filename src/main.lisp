@@ -6,6 +6,14 @@
 
 (defparameter *cpu* (make-instance 'cpu/core:cpu :registers (cpu/register:make-registers 16)))
 (defparameter *video-bg-pair* 1)
+(defparameter *debug-log* nil)
+(defparameter *debug-log-limit* 64)
+
+(defun log-message (control-string &rest args)
+  "Append a formatted message to *DEBUG-LOG*, keeping up to *DEBUG-LOG-LIMIT* entries."
+  (push (apply #'format nil control-string args) *debug-log*)
+  (when (> (length *debug-log*) *debug-log-limit*)
+    (setf *debug-log* (subseq *debug-log* 0 *debug-log-limit*))))
 
 (defun init-video-colors ()
   "Initialize ncurses colors for bit-7 (#x80) video background cells and return the attribute."
@@ -68,9 +76,11 @@
                               ((>= max-box-w 48) 16)
                               ((>= max-box-w 28) 8)
                               (t 0)))
-         (inner-w (if (plusp bytes-per-row)
-                      (+ 4 (* (/ bytes-per-row 2) 5) 2)
-                      0)))
+         (stack-inner-w (if (plusp bytes-per-row)
+                            (+ 4 (* (/ bytes-per-row 2) 5) 2)
+                            0))
+         (inner-w (cond ((>= max-box-w 94) (max stack-inner-w 92))
+                        (t stack-inner-w))))
     (values bytes-per-row inner-w)))
 
 (defun draw-memory (win screen-width screen-height bg-attr)
@@ -79,8 +89,7 @@
         (top 2)
         (win-ptr (charms::window-pointer win)))
     (draw-box win left top 80 24 " Display (80x24) ")
-    (let ((data (loop :for x :from #x000 :to #x7FF
-                      :collect (cpu/mmu:read-address x :video)))
+    (let ((data (loop :for x :from #x000 :to #x7FF :collect (cpu/mmu:read-address x :video)))
           (counter 0))
       (dotimes (y 24)
         (dotimes (x 80)
@@ -90,9 +99,12 @@
                  (ch (if (zerop ascii) #\Space (code-char ascii))))
             (when bg-p
               (charms/ll:wattron win-ptr bg-attr))
+
             (charms:write-string-at-point win (string ch) (+ left 1 x) (+ top 1 y))
+
             (when bg-p
               (charms/ll:wattroff win-ptr bg-attr))
+
             (incf counter)))))))
 
 (defun draw-special-registers (win screen-width screen-height)
@@ -113,29 +125,52 @@
                                       (+ left 2) (+ top 1))
         bottom))))
 
-(defun draw-help (win top screen-width screen-height)
+(defparameter *help-lines*
+  '("Tab : Swap between Display and Memory views"
+    "q   : Quit"))
+
+(defun draw-debug-log (win top bottom screen-width)
+  "Draw the Debug Log box from TOP to BOTTOM (inclusive)."
   (declare (ignore screen-width))
   (let* ((left 2)
-         (max-bottom (- screen-height 3))
-         (inner-h (- max-bottom top 1)))
+         (inner-w 80)
+         (inner-h (- bottom top 1)))
     (when (plusp inner-h)
-      (draw-box win left top 80 inner-h " Help ")
-      (let ((lines (list
-                     "Tab : Swap between Display and Memory views"
-                     "q   : Quit")))
-        (loop :for line :in lines
+      (draw-box win left top inner-w inner-h " Debug Log ")
+      (let ((visible (reverse (subseq *debug-log* 0 (min (length *debug-log*) inner-h)))))
+        (loop :for line :in visible
               :for row :from 0
-              :while (< row inner-h)
-              :do (charms:write-string-at-point win line (+ left 2) (+ top 1 row)))))))
+              :do (charms:write-string-at-point
+                   win
+                   (subseq line 0 (min (length line) (- inner-w 2)))
+                   (+ left 2) (+ top 1 row)))))))
+
+(defun draw-help (win screen-width screen-height)
+  "Draw a compact Help box anchored at the bottom-left and return its top row Y."
+  (declare (ignore screen-width))
+  (let* ((left 2)
+         (inner-h (length *help-lines*))
+         (max-bottom (- screen-height 3))
+         (top (- max-bottom inner-h 1)))
+    (when (plusp top)
+      (draw-box win left top 80 inner-h " Help ")
+      (loop :for line :in *help-lines*
+            :for row :from 0
+            :do (charms:write-string-at-point win line (+ left 2) (+ top 1 row)))
+      top)))
 
 (defun draw-registers (win left top inner-w screen-height)
-  "Draw the bordered Registers panel (4x4 grid in hex) and return its bottom row Y."
+  "Draw the bordered Registers panel (16-bit binary) and return its bottom row Y."
   (let* ((regs (cpu/core:registers *cpu*))
-         (cols 4)
+         (sep "  ")
+         (cell-w 21) ; "r15: 0000000000000000"
+         (cols (cond ((>= (- inner-w 2) (+ (* 4 cell-w) (* 3 (length sep)))) 4)
+                     ((>= (- inner-w 2) (+ (* 3 cell-w) (* 2 (length sep)))) 3)
+                     ((>= (- inner-w 2) (+ (* 2 cell-w) (length sep))) 2)
+                     (t 1)))
          (reg-rows (ceiling (length regs) cols))
          (inner-h reg-rows)
-         (max-bottom (- screen-height 3))
-         (sep (if (>= inner-w 80) "     |     " " | ")))
+         (max-bottom (- screen-height 3)))
     (when (and (plusp inner-w) (<= (+ top inner-h 1) max-bottom))
       (let ((bottom (draw-box win left top inner-w inner-h " Registers ")))
         (dotimes (row reg-rows)
@@ -146,7 +181,7 @@
                          (when (< idx (length regs))
                            (when (plusp col)
                              (write-string sep s))
-                           (format s "~4A ~4,'0X"
+                           (format s "~4A ~16,'0B"
                                    (format nil "r~D:" idx)
                                    (logand (cpu/register:get-value (nth idx regs)) #xFFFF)))))))
                  (trimmed (subseq line 0 (min (length line) (- inner-w 2))))
@@ -163,42 +198,46 @@
          (data-rows (min (max 0 (1- max-rows)) total-rows)))
     (when (and (plusp bytes-per-row) (plusp data-rows))
       (draw-box win left top inner-w (1+ data-rows) " Stack (#x800..#xBFF) ")
-      (let ((legend
-              (with-output-to-string (s)
-                (write-string "    " s)
-                (loop :for offset :from 0 :below bytes-per-row :by 2
-                      :do (format s " ~2,'0X~2,'0X" offset (1+ offset))))))
-        (charms:write-string-at-point win legend (+ left 2) (+ top 1)))
-      (dotimes (row data-rows)
-        (let* ((y (+ top 2 row))
-               (base-addr (+ #x800 (* row bytes-per-row)))
-               (row-end (min #xBFF (+ base-addr bytes-per-row -1)))
-               (line
-                 (with-output-to-string (s)
-                   (format s "~3,'0X:" base-addr)
-                   (loop :for addr :from base-addr :to row-end :by 2
-                         :do (format s " ~2,'0X~2,'0X"
-                                     (cpu/mmu:read-address addr :stack)
-                                     (cpu/mmu:read-address (1+ addr) :stack))))))
-          (charms:write-string-at-point win line (+ left 2) y))))))
+      (let* ((content-w (+ 4 (* (/ bytes-per-row 2) 5)))
+             (pad (max 1 (floor (- inner-w content-w) 2)))
+             (text-x (+ left 1 pad))
+             (legend
+               (with-output-to-string (s)
+                 (write-string "    " s)
+                 (loop :for offset :from 0 :below bytes-per-row :by 2
+                       :do (format s " ~2,'0X~2,'0X" offset (1+ offset))))))
+        (charms:write-string-at-point win legend text-x (+ top 1))
+        (dotimes (row data-rows)
+          (let* ((y (+ top 2 row))
+                 (base-addr (+ #x800 (* row bytes-per-row)))
+                 (row-end (min #xBFF (+ base-addr bytes-per-row -1)))
+                 (line
+                   (with-output-to-string (s)
+                     (format s "~3,'0X:" base-addr)
+                     (loop :for addr :from base-addr :to row-end :by 2
+                           :do (format s " ~2,'0X~2,'0X"
+                                       (cpu/mmu:read-address addr :stack)
+                                       (cpu/mmu:read-address (1+ addr) :stack))))))
+            (charms:write-string-at-point win line text-x y)))))))
 
 (defun format-user-row (base-addr)
-  "Format 16 bytes of :user memory starting at BASE-ADDR with spaces between bytes."
+  "Format 16 bytes of :user memory starting at BASE-ADDR with 2-digit row offset."
   (with-output-to-string (s)
-    (format s "~3,'0X:" base-addr)
+    (format s "~2,'0X:" (ash base-addr -4))
     (loop :for addr :from base-addr :below (+ base-addr 16)
           :do (format s " ~2,'0X" (cpu/mmu:read-address addr :user)))))
 
 (defun draw-user-memory (win screen-width screen-height)
-  "Draw all 1024 bytes of :user memory (#xC00..#xFFF) in 16-byte rows with spaces and a legend."
+  "Draw all 1024 bytes of :user memory (#xC00..#xFFF) in 16-byte rows with offset and cell legend."
   (let* ((left 2)
          (top 2)
-         (max-box-w (- screen-width left 2))
-         (two-col-p (>= max-box-w 113))
-         (one-col-p (>= max-box-w 56))
+         (half-w 51) ; "C0:" (3) + 16 * " 00" (48)
          (sep "  |  ")
-         (inner-w (cond (two-col-p (+ 52 (length sep) 52 2))
-                        (one-col-p (+ 52 2))
+         (max-box-w (- screen-width left 2))
+         (two-col-p (>= max-box-w (+ half-w (length sep) half-w 4)))
+         (one-col-p (>= max-box-w (+ half-w 4)))
+         (inner-w (cond (two-col-p (+ half-w (length sep) half-w 2))
+                        (one-col-p (+ half-w 2))
                         (t 0)))
          (max-bottom (- screen-height 4))
          (max-rows (max 0 (- max-bottom top 1)))
@@ -208,9 +247,9 @@
       (draw-box win left top inner-w (1+ data-rows) " User Memory (#xC00..#xFFF) ")
       (let* ((half-legend
                (with-output-to-string (s)
-                 (write-string "    " s)
-                 (loop :for offset :from 0 :below 16
-                       :do (format s " ~2,'0X" offset))))
+                 (write-string "   " s)
+                 (loop :for cell :from 0 :below 16
+                       :do (format s "  ~X" cell))))
              (legend (if two-col-p
                          (concatenate 'string half-legend sep half-legend)
                          half-legend)))
@@ -227,6 +266,7 @@
           (charms:write-string-at-point win line (+ left 2) y))))))
 
 (defun main (&optional program)
+  (setf *debug-log* nil)
   (cpu/rom:init *cpu* program)
 
   (charms:with-curses ()
@@ -263,9 +303,10 @@
                     win-a (format nil "Display + Registers + Stack (Active * Tab to swap) (~A/~A)" screen-width screen-height)
                     (lambda (win)
                       (draw-memory win screen-width screen-height bg-attr)
-                      (let ((special-bottom (draw-special-registers win screen-width screen-height)))
-                        (when special-bottom
-                          (draw-help win (+ special-bottom 2) screen-width screen-height)))
+                      (let ((special-bottom (draw-special-registers win screen-width screen-height))
+                            (help-top (draw-help win screen-width screen-height)))
+                        (when (and special-bottom help-top)
+                          (draw-debug-log win (+ special-bottom 2) (- help-top 2) screen-width)))
 
                       (multiple-value-bind (bytes-per-row right-inner-w)
                           (right-column-width screen-width 86)
@@ -283,12 +324,12 @@
                 (unless (cpu/core:halt *cpu*)
                   (cpu/core:run *cpu*))
 
-                (cpu/instruction-set:halt-condition (c)
-                  (declare (ignore c))
+                (cpu/mmu:memory-out-of-bounds-error (c)
+                  (log-message "ERROR: ~A" c (cpu/core:pc *cpu*))
                   (setf (cpu/core:halt *cpu*) 1))
 
                 (cpu/instruction-set:illegal-instruction-error (c)
-                  (declare (ignore c))
+                  (log-message "ERROR: ~A (PC: #x~3,'0X)" c (cpu/core:pc *cpu*))
                   (setf (cpu/core:halt *cpu*) 1)))
 
               (let ((ch (charms:get-char active-win :ignore-error t)))

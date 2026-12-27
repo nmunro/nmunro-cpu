@@ -10,10 +10,6 @@
 (defparameter *memory* (make-array '(256 16) :initial-element #x0))
 (defparameter *header* '("Offset" "0" "1" "2" "3" "4" "5" "6" "7" "8" "9" "A" "B" "C" "D" "E" "F"))
 
-;; Display memory is the first 2048 bytes
-;; Stack is the next 1024 bytes (cpu stack pointer points to top of stack)
-;; Remaining memory for user use starting at 3072
-
 (defun memory-size ()
   (array-total-size *memory*))
 
@@ -40,25 +36,3 @@
   (check-type value (integer 0 #xFF))
   (let ((coords (%memory-location addr)))
     (setf (aref *memory* (car coords) (cadr coords)) value)))
-
-;; (display-memory)
-;; (write-memory "FF" "0" #\K)
-;; (write-memory "FF" "1" #\a)
-;; (write-memory "FF" "2" #\r)
-;; (write-memory "FF" "3" #\l)
-;; (write-memory "FF" "4" #\a)
-;; (display-memory)
-;; (write-memory "FE" "D" #\$)
-;; (write-memory "FE" "E" #\%)
-;; (write-memory "FE" "F" #\£)
-;; (write-memory "FF" "0" #\#)
-;; (write-memory "FF" "1" #\*)
-;; (read-memory "FF" "2")
-;; (display-memory)
-;; (format t "Test: ~S~%" (read-memory "FE" "D" :count 5))
-
-;; (format t "Your name: ~A~%" (read-memory "FF" "0" :count 5))
-
-;; (display-memory)
-;; (write-memory #xFF0 #x1D)
-;; (read-memory #xFF0)
