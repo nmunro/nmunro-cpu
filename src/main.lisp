@@ -5,6 +5,17 @@
 (in-package #:cpu)
 
 (defparameter *cpu* (make-instance 'cpu/core:cpu :registers (cpu/register:make-registers 16)))
+(defparameter *video-bg-pair* 1)
+
+(defun init-video-colors ()
+  "Initialize ncurses colors for bit-7 (#x80) video background cells and return the attribute."
+  (if (not (eql (charms/ll:has-colors) charms/ll:false))
+      (progn
+        (charms/ll:start-color)
+        (charms/ll:use-default-colors)
+        (charms/ll:init-pair *video-bg-pair* charms/ll:color_black charms/ll:color_cyan)
+        (charms/ll:color-pair *video-bg-pair*))
+      charms/ll:a_reverse))
 
 (defun draw-panel (win title focused-p body-fn)
   "Clear WIN, draw a border, show TITLE with a focus marker, and render BODY-FN."
@@ -62,29 +73,55 @@
                       0)))
     (values bytes-per-row inner-w)))
 
-(defun draw-memory (win screen-width screen-height)
+(defun draw-memory (win screen-width screen-height bg-attr)
   (declare (ignore screen-width screen-height))
   (let ((left 2)
-        (top 2))
+        (top 2)
+        (win-ptr (charms::window-pointer win)))
     (draw-box win left top 80 24 " Display (80x24) ")
     (let ((data (loop :for x :from #x000 :to #x7FF
                       :collect (cpu/mmu:read-address x :video)))
           (counter 0))
       (dotimes (y 24)
         (dotimes (x 80)
-          (let ((memory-cell (code-char (nth counter data))))
-            (charms:write-string-at-point win (string memory-cell) (+ left 1 x) (+ top 1 y))
+          (let* ((raw-byte (nth counter data))
+                 (bg-p (logbitp 7 raw-byte))
+                 (ascii (logand raw-byte #x7F))
+                 (ch (if (zerop ascii) #\Space (code-char ascii))))
+            (when bg-p
+              (charms/ll:wattron win-ptr bg-attr))
+            (charms:write-string-at-point win (string ch) (+ left 1 x) (+ top 1 y))
+            (when bg-p
+              (charms/ll:wattroff win-ptr bg-attr))
             (incf counter)))))))
 
-(defun draw-help (win screen-width screen-height)
+(defun draw-special-registers (win screen-width screen-height)
+  "Draw the Special Registers (PC, SP, Status) box under Display and return its bottom row Y."
   (declare (ignore screen-width))
   (let* ((left 2)
          (top 29)
+         (inner-w 80)
+         (inner-h 1)
+         (max-bottom (- screen-height 3)))
+    (when (<= (+ top inner-h 1) max-bottom)
+      (let ((bottom (draw-box win left top inner-w inner-h " Special Registers "))
+            (pc-sp (format nil "PC: ~4,'0X | SP: ~4,'0X | Status: ~16,'0B"
+                           (cpu/core:pc *cpu*)
+                           (cpu/core:sp *cpu*)
+                           (cpu/core:status *cpu*))))
+        (charms:write-string-at-point win (subseq pc-sp 0 (min (length pc-sp) (- inner-w 2)))
+                                      (+ left 2) (+ top 1))
+        bottom))))
+
+(defun draw-help (win top screen-width screen-height)
+  (declare (ignore screen-width))
+  (let* ((left 2)
          (max-bottom (- screen-height 3))
          (inner-h (- max-bottom top 1)))
     (when (plusp inner-h)
       (draw-box win left top 80 inner-h " Help ")
-      (let ((lines '("Tab : Swap between Display and Memory views"
+      (let ((lines (list
+                     "Tab : Swap between Display and Memory views"
                      "q   : Quit")))
         (loop :for line :in lines
               :for row :from 0
@@ -92,33 +129,29 @@
               :do (charms:write-string-at-point win line (+ left 2) (+ top 1 row)))))))
 
 (defun draw-registers (win left top inner-w screen-height)
-  "Draw the bordered Registers panel and return its bottom row Y."
+  "Draw the bordered Registers panel (4x4 grid in hex) and return its bottom row Y."
   (let* ((regs (cpu/core:registers *cpu*))
          (cols 4)
          (reg-rows (ceiling (length regs) cols))
-         (inner-h (1+ reg-rows))
+         (inner-h reg-rows)
          (max-bottom (- screen-height 3))
-         (sep (if (>= inner-w 76) "     |     " " | ")))
+         (sep (if (>= inner-w 80) "     |     " " | ")))
     (when (and (plusp inner-w) (<= (+ top inner-h 1) max-bottom))
-      (let ((bottom (draw-box win left top inner-w inner-h " Registers "))
-            (pc-sp (format nil "PC: #x~3,'0X (~D)   |   SP: #x~3,'0X (~D)"
-                           (cpu/core:pc *cpu*) (cpu/core:pc *cpu*)
-                           (cpu/core:sp *cpu*) (cpu/core:sp *cpu*))))
-        (charms:write-string-at-point win (subseq pc-sp 0 (min (length pc-sp) (- inner-w 2)))
-                                      (+ left 2) (+ top 1))
+      (let ((bottom (draw-box win left top inner-w inner-h " Registers ")))
         (dotimes (row reg-rows)
-          (let ((line
-                  (with-output-to-string (s)
-                    (dotimes (col cols)
-                      (let ((idx (+ (* row cols) col)))
-                        (when (< idx (length regs))
-                          (when (plusp col)
-                            (write-string sep s))
-                          (format s "~4A ~5,'0D"
-                                  (format nil "r~D:" idx)
-                                  (cpu/register:get-value (nth idx regs)))))))))
-            (charms:write-string-at-point win (subseq line 0 (min (length line) (- inner-w 2)))
-                                          (+ left 2) (+ top 2 row))))
+          (let* ((line
+                   (with-output-to-string (s)
+                     (dotimes (col cols)
+                       (let ((idx (+ (* row cols) col)))
+                         (when (< idx (length regs))
+                           (when (plusp col)
+                             (write-string sep s))
+                           (format s "~4A ~4,'0X"
+                                   (format nil "r~D:" idx)
+                                   (logand (cpu/register:get-value (nth idx regs)) #xFFFF)))))))
+                 (trimmed (subseq line 0 (min (length line) (- inner-w 2))))
+                 (pad (max 1 (floor (- inner-w (length trimmed)) 2))))
+            (charms:write-string-at-point win trimmed (+ left 1 pad) (+ top 1 row))))
         bottom))))
 
 (defun draw-stack (win left top bytes-per-row inner-w screen-height)
@@ -127,11 +160,17 @@
          (total-rows (if (plusp bytes-per-row)
                          (ceiling 1024 bytes-per-row)
                          0))
-         (visible-rows (min max-rows total-rows)))
-    (when (and (plusp bytes-per-row) (plusp visible-rows))
-      (draw-box win left top inner-w visible-rows " Stack (#x800..#xBFF) ")
-      (dotimes (row visible-rows)
-        (let* ((y (+ top 1 row))
+         (data-rows (min (max 0 (1- max-rows)) total-rows)))
+    (when (and (plusp bytes-per-row) (plusp data-rows))
+      (draw-box win left top inner-w (1+ data-rows) " Stack (#x800..#xBFF) ")
+      (let ((legend
+              (with-output-to-string (s)
+                (write-string "    " s)
+                (loop :for offset :from 0 :below bytes-per-row :by 2
+                      :do (format s " ~2,'0X~2,'0X" offset (1+ offset))))))
+        (charms:write-string-at-point win legend (+ left 2) (+ top 1)))
+      (dotimes (row data-rows)
+        (let* ((y (+ top 2 row))
                (base-addr (+ #x800 (* row bytes-per-row)))
                (row-end (min #xBFF (+ base-addr bytes-per-row -1)))
                (line
@@ -143,63 +182,120 @@
                                      (cpu/mmu:read-address (1+ addr) :stack))))))
           (charms:write-string-at-point win line (+ left 2) y))))))
 
-(defun main ()
-  (cpu/rom:init *cpu*)
+(defun format-user-row (base-addr)
+  "Format 16 bytes of :user memory starting at BASE-ADDR with spaces between bytes."
+  (with-output-to-string (s)
+    (format s "~3,'0X:" base-addr)
+    (loop :for addr :from base-addr :below (+ base-addr 16)
+          :do (format s " ~2,'0X" (cpu/mmu:read-address addr :user)))))
+
+(defun draw-user-memory (win screen-width screen-height)
+  "Draw all 1024 bytes of :user memory (#xC00..#xFFF) in 16-byte rows with spaces and a legend."
+  (let* ((left 2)
+         (top 2)
+         (max-box-w (- screen-width left 2))
+         (two-col-p (>= max-box-w 113))
+         (one-col-p (>= max-box-w 56))
+         (sep "  |  ")
+         (inner-w (cond (two-col-p (+ 52 (length sep) 52 2))
+                        (one-col-p (+ 52 2))
+                        (t 0)))
+         (max-bottom (- screen-height 4))
+         (max-rows (max 0 (- max-bottom top 1)))
+         (total-rows (if two-col-p 32 64))
+         (data-rows (min (max 0 (1- max-rows)) total-rows)))
+    (when (and (plusp inner-w) (plusp data-rows))
+      (draw-box win left top inner-w (1+ data-rows) " User Memory (#xC00..#xFFF) ")
+      (let* ((half-legend
+               (with-output-to-string (s)
+                 (write-string "    " s)
+                 (loop :for offset :from 0 :below 16
+                       :do (format s " ~2,'0X" offset))))
+             (legend (if two-col-p
+                         (concatenate 'string half-legend sep half-legend)
+                         half-legend)))
+        (charms:write-string-at-point win legend (+ left 2) (+ top 1)))
+      (dotimes (row data-rows)
+        (let* ((y (+ top 2 row))
+               (left-addr (+ #xC00 (* row 16)))
+               (line (if two-col-p
+                         (concatenate 'string
+                                      (format-user-row left-addr)
+                                      sep
+                                      (format-user-row (+ #xE00 (* row 16))))
+                         (format-user-row left-addr))))
+          (charms:write-string-at-point win line (+ left 2) y))))))
+
+(defun main (&optional program)
+  (cpu/rom:init *cpu* program)
 
   (charms:with-curses ()
     (charms:disable-echoing)
     (charms:enable-raw-input :interpret-control-characters t)
-    ;; Both windows have the same card size: width=80, height=24
-    (multiple-value-bind (screen-height screen-width)
-        (charms/ll:get-maxyx charms/ll:*stdscr*)
-      (let* ((w (1- screen-width))
-           (h (1- screen-height))
-           (win-a (charms:make-window w h 0 0))
-           (win-b (charms:make-window w h 999 999)) ; parked off-screen initially
-           (active-idx 0))
-      (charms:enable-non-blocking-mode win-a)
-      (charms:enable-non-blocking-mode win-b)
+    (let ((bg-attr (init-video-colors)))
+      ;; Both windows have the same card size: width=80, height=24
+      (multiple-value-bind (screen-height screen-width)
+          (charms/ll:get-maxyx charms/ll:*stdscr*)
+        (let* ((w (1- screen-width))
+              (h (1- screen-height))
+              (win-a (charms:make-window w h 0 0))
+              (win-b (charms:make-window w h 999 999)) ; parked off-screen initially
+              (active-idx 0))
+        (charms:enable-non-blocking-mode win-a)
+        (charms:enable-non-blocking-mode win-b)
 
-      (charms/ll:wtimeout (charms::window-pointer win-a) 250)
-      (charms/ll:wtimeout (charms::window-pointer win-b) 250)
+        (charms/ll:wtimeout (charms::window-pointer win-a) 250)
+        (charms/ll:wtimeout (charms::window-pointer win-b) 250)
 
-      (unwind-protect
-           (loop
-             (let ((active-win (if (zerop active-idx) win-a win-b))
-                   (hidden-win (if (zerop active-idx) win-b win-a)))
-               ;; Keep hidden window off-screen; place active window at (0, 0)
-               (place-window hidden-win 999 999)
-               (place-window active-win 0 0)
-               ;; Clear screen so old characters from the previous window don't linger
-               (charms:clear-window charms:*standard-window*)
-               (charms:refresh-window charms:*standard-window*)
+        (unwind-protect
+          (loop
+            (let ((active-win (if (zerop active-idx) win-a win-b))
+                  (hidden-win (if (zerop active-idx) win-b win-a)))
+              ;; Keep hidden window off-screen; place active window at (0, 0)
+              (place-window hidden-win 999 999)
+              (place-window active-win 0 0)
+              ;; Clear screen so old characters from the previous window don't linger
+              (charms:clear-window charms:*standard-window*)
+              (charms:refresh-window charms:*standard-window*)
 
-               ;; @TODO implement fetch/execute cycle
-               (cpu/core:fetch *cpu*)
-
-               (if (zerop active-idx)
-                   (draw-card
+              (if (zerop active-idx)
+                  (draw-card
                     win-a (format nil "Display + Registers + Stack (Active * Tab to swap) (~A/~A)" screen-width screen-height)
                     (lambda (win)
-                      (draw-memory win screen-width screen-height)
-                      (draw-help win screen-width screen-height)
+                      (draw-memory win screen-width screen-height bg-attr)
+                      (let ((special-bottom (draw-special-registers win screen-width screen-height)))
+                        (when special-bottom
+                          (draw-help win (+ special-bottom 2) screen-width screen-height)))
+
                       (multiple-value-bind (bytes-per-row right-inner-w)
                           (right-column-width screen-width 86)
                         (let ((reg-bottom (draw-registers win 86 2 right-inner-w screen-height)))
                           (when reg-bottom
                             (draw-stack win 86 (+ reg-bottom 2) bytes-per-row right-inner-w screen-height))))))
 
-                   (draw-card
-                    win-b "Memory (Active * Tab to swap)"
+                  (draw-card
+                    win-b (format nil "Memory (Active * Tab to swap) (~A/~A)" screen-width screen-height)
                     (lambda (win)
-                      (charms:write-string-at-point win "0000: 00 00 00 00 00 00 00 00" 2 2)
-                      (charms:write-string-at-point win "Display: 0..2047 | Stack: 2048..3071" 2 4)
-                      (charms:write-string-at-point win "Press Tab to swap to Registers, q to quit." 2 7))))
+                      (draw-user-memory win screen-width screen-height)
+                      (charms:write-string-at-point win "Press Tab to swap to Display, q to quit." 2 (- h 2)))))
 
-               (let ((ch (charms:get-char active-win :ignore-error t)))
-                 (cond
-                   ((member ch '(#\q #\Q)) (return))
-                   ((eql ch #\Tab)
+              (handler-case
+                (unless (cpu/core:halt *cpu*)
+                  (cpu/core:run *cpu*))
+
+                (cpu/instruction-set:halt-condition (c)
+                  (declare (ignore c))
+                  (setf (cpu/core:halt *cpu*) 1))
+
+                (cpu/instruction-set:illegal-instruction-error (c)
+                  (declare (ignore c))
+                  (setf (cpu/core:halt *cpu*) 1)))
+
+              (let ((ch (charms:get-char active-win :ignore-error t)))
+                (cond
+                  ((member ch '(#\q #\Q)) (return))
+                  ((eql ch #\Tab)
                     (setf active-idx (- 1 active-idx)))))))
+
         (charms:destroy-window win-b)
-        (charms:destroy-window win-a))))))
+        (charms:destroy-window win-a)))))))

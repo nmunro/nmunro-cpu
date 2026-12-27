@@ -10,8 +10,8 @@
                  (:file "register")
                  (:file "memory")
                  (:file "mmu")
-                 (:file "core")
                  (:file "instruction-set")
+                 (:file "core")
                  (:file "rom")
                  (:file "main"))))
   :description "A custom cpu"

@@ -1,7 +1,9 @@
 (uiop:define-package cpu/utils
   (:use #:cl)
   (:export #:display-hex
-           #:next-hex))
+           #:next-hex
+           #:encode-bg-pixels
+           #:encode-bg-text))
 
 (in-package #:cpu/utils)
 
@@ -10,3 +12,11 @@
 
 (defun next-hex (num)
   (format nil "~X" (1+ (parse-integer num :radix 16))))
+
+(defun encode-bg-pixels (str)
+  "Convert a string into video bytes where #\\# becomes #x80 (solid background block)."
+  (map 'vector (lambda (ch) (if (char= ch #\#) #x80 (char-code ch))) str))
+
+(defun encode-bg-text (str)
+  "Convert a string into video bytes with bit 7 (#x80) set for highlighted text."
+  (map 'vector (lambda (ch) (logior (char-code ch) #x80)) str))
