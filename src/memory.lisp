@@ -13,15 +13,6 @@
 (defun memory-size ()
   (array-total-size *memory*))
 
-(defun display-memory ()
-  (let ((tbl (ascii-table:make-table *header* :header (format nil "Memory: ~A bytes" (memory-size)))))
-    (dotimes (x (array-dimension *memory* 0))
-      (let ((data '()))
-        (dotimes (y (array-dimension *memory* 1))
-          (push (format nil "~2,'0X" (aref *memory* x y)) data))
-        (ascii-table:add-row tbl (cons (cpu/utils:display-hex x) (reverse data)))))
-    (ascii-table:display tbl)))
-
 (defun %memory-location (addr)
   (check-type addr (integer 0 #xFFF))
   (let ((high (ash addr -4))

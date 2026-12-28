@@ -2,8 +2,7 @@
   :version "0.0.1"
   :author "NMunro"
   :license "BSD"
-  :depends-on (:cl-ascii-table
-               :cl-charms)
+  :depends-on (:cl-charms)
   :components ((:module "src"
                 :components
                 ((:file "utils")
@@ -11,6 +10,7 @@
                  (:file "memory")
                  (:file "mmu")
                  (:file "core")
+                 (:file "alu")
                  (:file "instruction-set")
                  (:file "rom")
                  (:file "main"))))

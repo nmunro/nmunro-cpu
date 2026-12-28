@@ -3,7 +3,8 @@
   (:export #:display-hex
            #:next-hex
            #:encode-bg-pixels
-           #:encode-bg-text))
+           #:encode-bg-text
+           #:split-word))
 
 (in-package #:cpu/utils)
 
@@ -20,3 +21,8 @@
 (defun encode-bg-text (str)
   "Convert a string into video bytes with bit 7 (#x80) set for highlighted text."
   (map 'vector (lambda (ch) (logior (char-code ch) #x80)) str))
+
+(defun split-word (word)
+  "Splits a word, returns values as upper then lower"
+  (check-type word (or (signed-byte 16) (unsigned-byte 16)))
+  (values (ldb (byte 8 8) word) (ldb (byte 8 0) word)))

@@ -40,7 +40,7 @@
 
 (defun draw-card (win title body-fn)
   "Clear WIN, draw its border and TITLE, and render BODY-FN."
-  (charms:clear-window win)
+  (charms/ll:werase (charms::window-pointer win))
   (charms/ll:box (charms::window-pointer win) 0 0)
   (charms:write-string-at-point win (format nil "[ ~A ]" title) 2 0)
   (funcall body-fn win)
@@ -271,6 +271,7 @@
 
   (charms:with-curses ()
     (charms:disable-echoing)
+    (charms/ll:curs-set 0)
     (charms:enable-raw-input :interpret-control-characters t)
     (let ((bg-attr (init-video-colors)))
       ;; Both windows have the same card size: width=80, height=24
@@ -294,9 +295,6 @@
               ;; Keep hidden window off-screen; place active window at (0, 0)
               (place-window hidden-win 999 999)
               (place-window active-win 0 0)
-              ;; Clear screen so old characters from the previous window don't linger
-              (charms:clear-window charms:*standard-window*)
-              (charms:refresh-window charms:*standard-window*)
 
               (if (zerop active-idx)
                   (draw-card
@@ -324,8 +322,13 @@
                 (unless (cpu/core:halt *cpu*)
                   (cpu/core:run *cpu*))
 
+                (simple-type-error (c)
+                  (declare (ignore c))
+                  (log-message "ERROR: Invalid register")
+                  (setf (cpu/core:halt *cpu*) 1))
+
                 (cpu/mmu:memory-out-of-bounds-error (c)
-                  (log-message "ERROR: ~A" c (cpu/core:pc *cpu*))
+                  (log-message "ERROR: ~A" c)
                   (setf (cpu/core:halt *cpu*) 1))
 
                 (cpu/instruction-set:illegal-instruction-error (c)
@@ -336,7 +339,11 @@
                 (cond
                   ((member ch '(#\q #\Q)) (return))
                   ((eql ch #\Tab)
-                    (setf active-idx (- 1 active-idx)))))))
+                   (setf active-idx (- 1 active-idx))
+                   ;; Clear screen so old characters from the previous window don't linger
+                   (charms:clear-window charms:*standard-window*)
+                   (charms:refresh-window charms:*standard-window*))))))
+
 
         (charms:destroy-window win-b)
         (charms:destroy-window win-a)))))))

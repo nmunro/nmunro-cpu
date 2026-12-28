@@ -4,10 +4,12 @@
            #:pc
            #:sp
            #:zero
+           #:carry
            #:overflow
+           #:negative
+           #:halt
            #:decode
            #:execute
-           #:halt
            #:status
            #:registers
            #:run))
@@ -15,8 +17,10 @@
 (in-package #:cpu/core)
 
 (defparameter *zero-flag* 0)
-(defparameter *overflow-flag* 1)
-(defparameter *halt-flag* 2)
+(defparameter *carry-flag* 1)
+(defparameter *overflow-flag* 2)
+(defparameter *negative-flag* 3)
+(defparameter *halt-flag* 15)
 
 (defclass cpu ()
   ((registers       :initarg :registers :initform (error "Must provide registers") :reader registers)
@@ -36,6 +40,17 @@
     (check-type value (integer 0 1))
     (setf (ldb (byte 1 *zero-flag*) (status core)) value)))
 
+(defgeneric carry (cpu)
+  (:documentation "Get's the carry flag from the status register")
+  (:method ((core cpu))
+    (logbitp *carry-flag* (status core))))
+
+(defgeneric (setf carry) (value cpu)
+  (:documentation "Sets the carry flag in the status register")
+  (:method (value (core cpu))
+    (check-type value (integer 0 1))
+    (setf (ldb (byte 1 *carry-flag*) (status core)) value)))
+
 (defgeneric overflow (cpu)
   (:documentation "Get's the overflow flag from the status register")
   (:method ((core cpu))
@@ -46,6 +61,17 @@
   (:method (value (core cpu))
     (check-type value (integer 0 1))
     (setf (ldb (byte 1 *overflow-flag*) (status core)) value)))
+
+(defgeneric negative (cpu)
+  (:documentation "Get's the negative flag from the status register")
+  (:method ((core cpu))
+    (logbitp *negative-flag* (status core))))
+
+(defgeneric (setf negative) (value cpu)
+  (:documentation "Sets the negative flag in the status register")
+  (:method (value (core cpu))
+    (check-type value (integer 0 1))
+    (setf (ldb (byte 1 *negative-flag*) (status core)) value)))
 
 (defgeneric halt (cpu)
   (:documentation "Get's the halt flag from the status register")

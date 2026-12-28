@@ -1,3 +1,4 @@
 #!/usr/bin/env sh
 
-sbcl --eval '(asdf:load-system :cpu)' --eval '(cpu:main #p"program-load-store.bin")' --quit
+echo "Running: $1"
+sbcl --eval "(asdf:load-system :cpu)" --eval "(cpu:main #p\"$1\")" --quit

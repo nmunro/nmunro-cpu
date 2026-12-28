@@ -45,6 +45,7 @@
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :load)) arg1 arg2 arg3)
   "Loads 2 bytes from memory into a register: load r, [offset:cell]"
   (declare (ignore op))
+  (check-type arg1 (integer 0 15))
   (let* ((memory (logior (ash arg2 4) arg3))
          (register (nth arg1 (cpu/core:registers core)))
          (high (cpu/mmu:read-address memory :user))
@@ -54,12 +55,13 @@
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :store)) arg1 arg2 arg3)
   "Saves from a register into 2 bytes of memory: store r0, [offset:cell]"
   (declare (ignore op))
+  (check-type arg1 (integer 0 15))
   (let* ((memory (logior (ash arg2 4) arg3))
-         (register (nth arg1 (cpu/core:registers core)))
-         (high (ldb (byte 8 8) (cpu/register:get-value register)))
-         (low (ldb (byte 8 0) (cpu/register:get-value register))))
-    (cpu/mmu:write-address memory :user high)
-    (cpu/mmu:write-address (1+ memory) :user low)))
+         (register (nth arg1 (cpu/core:registers core))))
+    (multiple-value-bind (high low)
+        (cpu/utils:split-word (cpu/register:get-value register))
+      (cpu/mmu:write-address memory :user high)
+      (cpu/mmu:write-address (1+ memory) :user low))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) op arg1 arg2 arg3)
   (declare (ignore arg1))
@@ -67,17 +69,3 @@
   (declare (ignore arg3))
   (setf (cpu/core:halt core) 1)
   (error 'illegal-instruction-error :instruction op))
-
-
-;; (defun add (cpu arg1 arg2 arg3)
-;;   "Adds the data in two registers")
-
-;; (defun sub (cpu arg1 arg2 arg3)
-;;   "Subtracts the data in two registers")
-
-;; (defun mul (cpu arg1 arg2 arg3)
-;;   "Multiplies the data in two registers")
-
-;; (defun div (cpu arg1 arg2 arg3)
-;;   "Divides the data in two registers, the lower byte stores the quotient, the higher byte the remainer")
-
