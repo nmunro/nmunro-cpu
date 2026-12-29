@@ -27,7 +27,7 @@
 
 (defun %mul-overflow-p (num1 num2)
   "Returns T if the result of multiplying num1 and num2 doesn't fit in 16 bits"
-  (not (typep (* (%to-signed num1) (%to-signed num2)) '(unsigned-byte 16))))
+  (not (typep (* (%to-signed num1) (%to-signed num2)) '(signed-byte 16))))
 
 (defun %add (core val1 val2 &optional (carry 0))
   "Adder, also performs subtraction via a + (~b) + 1, when (C)arry is set to 1 we did NOT borrow"
