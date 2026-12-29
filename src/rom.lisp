@@ -54,8 +54,4 @@
   (if (cpu/core:zero cpu)
     (loop :for char :across "Warning: No bootable program found!"
           :for num = (first (last *line-offsets*)) :then (1+ num)
-          :do (cpu/memory:write-memory num (char-code (character char))))
-
-    (loop :for char :across "Loaded user progam!"
-          :for num = (first (last *line-offsets*)) :then (1+ num)
           :do (cpu/memory:write-memory num (char-code (character char))))))

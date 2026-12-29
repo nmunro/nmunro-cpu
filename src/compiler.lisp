@@ -112,6 +112,14 @@
             (format-register (string-trim '(#\Space) (nth 1 operands)))
             (format-register (string-trim '(#\Space) (nth 2 operands))))))
 
+(defmethod compile-instruction ((operator (eql :mul)) operands)
+  (let ((op (position operator cpu/instruction-set:*operators*)))
+    (format nil "~A~A~A~A"
+            (format-value op)
+            (format-register (string-trim '(#\Space) (nth 0 operands)))
+            (format-register (string-trim '(#\Space) (nth 1 operands)))
+            (format-register (string-trim '(#\Space) (nth 2 operands))))))
+
 (defmethod compile-instruction ((operator (eql :halt)) operands)
   (declare (ignore operands))
 
