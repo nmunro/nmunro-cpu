@@ -5,7 +5,9 @@
            #:encode-bg-pixels
            #:encode-bg-text
            #:split-word
-           #:join-word))
+           #:join-word
+           #:ones-complement
+           #:twos-complement))
 
 (in-package #:cpu/utils)
 
@@ -35,3 +37,16 @@
   (check-type b2 (unsigned-byte 8))
 
   (logior (ash b1 8) b2))
+
+(defun ones-complement (x)
+  "Inverts all 16 bits of a word."
+  (check-type x (unsigned-byte 16))
+
+  (logxor x #xFFFF))
+
+(defun twos-complement (x)
+  "Performs 2s compliment to get the negative of a given number"
+  (check-type x (unsigned-byte 16))
+
+  (let ((mask (1- (ash 1 16))))
+    (logand (- x) mask)))

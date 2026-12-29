@@ -29,4 +29,4 @@
   (setf (value register) value))
 
 (defun get-value (register)
-  (value register))
+  (logand (value register) #xFFFF))

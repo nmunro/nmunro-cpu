@@ -26,6 +26,21 @@
     :sload
     :sstore
 
+    ;; stack operators
+    :push
+    :pop
+
+    ;; Logical operators
+    :and
+    :or
+    :xor
+    :eq
+    :neq
+    :gt
+    :gte
+    :lt
+    :lte
+
     ;; alu operators
     :add
     :sub
