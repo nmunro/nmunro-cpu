@@ -117,7 +117,7 @@
          (max-bottom (- screen-height 3)))
     (when (<= (+ top inner-h 1) max-bottom)
       (let ((bottom (draw-box win left top inner-w inner-h " Special Registers "))
-            (pc-sp (format nil "PC: ~4,'0X | SP: ~4,'0X | Status: ~16,'0B"
+            (pc-sp (format nil "PC: ~3,'0X | SP: ~4,'0X | Status: ~16,'0B"
                            (cpu/core:pc *cpu*)
                            (cpu/core:sp *cpu*)
                            (cpu/core:status *cpu*))))

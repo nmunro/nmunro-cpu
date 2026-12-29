@@ -1,7 +1,7 @@
 (uiop:define-package cpu/instruction-set
   (:use #:cl)
   (:shadow #:load)
-  (:export #:lookup
+  (:export #:*operators*
            #:halt-condition
            #:illegal-instruction-error
            #:pc))
@@ -19,6 +19,8 @@
     :halt
     :load
     :store
+    :loadi ; load immediate
+
     :vload
     :vstore
     :sload
@@ -46,16 +48,33 @@
   "Loads 2 bytes from memory into a register: load r, [offset:cell]"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
+  (check-type arg2 (unsigned-byte 8))
+  (check-type arg3 (integer 0 15))
+
   (let* ((memory (logior (ash arg2 4) arg3))
          (register (nth arg1 (cpu/core:registers core)))
          (high (cpu/mmu:read-address memory :user))
          (low (cpu/mmu:read-address (1+ memory) :user)))
-    (cpu/register:set-value register (logior (ash high 8) low))))
+    (cpu/register:set-value register (cpu/utils:join-word high low))))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :loadi)) arg1 arg2 arg3)
+  "Loads a value immediately into a register"
+  (declare (ignore op))
+  (check-type arg1 (integer 0 15))
+  (check-type arg2 (unsigned-byte 8))
+  (check-type arg3 (unsigned-byte 8))
+
+  (let* ((register (nth arg1 (cpu/core:registers core)))
+         (value (cpu/utils:join-word arg2 arg3)))
+    (cpu/register:set-value register value)))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :store)) arg1 arg2 arg3)
   "Saves from a register into 2 bytes of memory: store r0, [offset:cell]"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
+  (check-type arg2 (unsigned-byte 8))
+  (check-type arg3 (integer 0 15))
+
   (let* ((memory (logior (ash arg2 4) arg3))
          (register (nth arg1 (cpu/core:registers core))))
     (multiple-value-bind (high low)

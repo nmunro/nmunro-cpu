@@ -13,7 +13,8 @@
                  (:file "alu")
                  (:file "instruction-set")
                  (:file "rom")
-                 (:file "main"))))
+                 (:file "main")
+                 (:file "compiler"))))
   :description "A custom cpu"
   :in-order-to ((test-op (test-op "cpu/tests"))))
 
