@@ -32,9 +32,9 @@
   "Interprets an unsigned 16-bit word as a signed 16-bit integer (-32768..32767)."
   (if (%negative-p num) (- num #x10000) num))
 
-(defun %mul-overflow-p (num1 num2)
-  "Returns T if the result of multiplying num1 and num2 doesn't fit in 16 bits"
-  (not (typep (* (%to-signed num1) (%to-signed num2)) '(signed-byte 16))))
+(defun %signed-overflow (num1 num2 &key (fn (error "Must provide an operator")))
+  "Returns 1 if the result of operating num1 and num2 doesn't fit in 16 bits else 0"
+  (if (not (typep (funcall fn (%to-signed num1) (%to-signed num2)) '(signed-byte 16))) 1 0))
 
 (defun %add (core val1 val2 &key (carry 0))
   "Adder, also performs subtraction via a + (~b) + 1, when (C)arry is set to 1 we did NOT borrow"
@@ -55,7 +55,7 @@
       (setf (cpu/core:zero core) (if (%zero-p wrapped) 1 0))
       (setf (cpu/core:negative core) (if (%negative-p wrapped) 1 0))
       (setf (cpu/core:carry core) 0) ;; Will always be zero
-      (setf (cpu/core:overflow core) 0)
+      (setf (cpu/core:overflow core) (if signed (%signed-overflow val1 val2 :fn div-fn) 0))
       wrapped))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :add)) arg1 arg2 arg3)
@@ -97,7 +97,7 @@
     (setf (cpu/core:zero core) (if (%zero-p wrapped) 1 0))
     (setf (cpu/core:negative core) (if (%negative-p wrapped) 1 0))
     (setf (cpu/core:carry core) (if (%carry-p res) 1 0))
-    (setf (cpu/core:overflow core) (if (%mul-overflow-p val1 val2) 1 0))
+    (setf (cpu/core:overflow core) (%signed-overflow val1 val2 :fn #'*))
     (cpu/register:set-value reg wrapped)))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :div)) arg1 arg2 arg3)
@@ -117,7 +117,12 @@
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (integer 0 15))
-  (check-type arg3 (integer 0 15)))
+  (check-type arg3 (integer 0 15))
+
+  (let* ((val1 (cpu/register:get-value (nth arg1 (cpu/core:registers core))))
+         (val2 (cpu/register:get-value (nth arg2 (cpu/core:registers core))))
+         (reg (nth arg3 (cpu/core:registers core))))
+    (cpu/register:set-value reg (%div core val1 val2 #'floor :signed t))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :mod)) arg1 arg2 arg3)
   "Unsigned mod arg1 by arg2 and stores the remainder in arg3"
@@ -129,8 +134,16 @@
   (let* ((val1 (cpu/register:get-value (nth arg1 (cpu/core:registers core))))
          (val2 (cpu/register:get-value (nth arg2 (cpu/core:registers core))))
          (reg (nth arg3 (cpu/core:registers core))))
-    (cpu/register:set-value reg (%div core val1 val2 #'rem))))
+    (cpu/register:set-value reg (%div core val1 val2 #'mod))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :smod)) arg1 arg2 arg3)
   "Signed mod arg1 by arg2 and stores the remainder in arg3"
-  (declare (ignore op)))
+  (declare (ignore op))
+  (check-type arg1 (integer 0 15))
+  (check-type arg2 (integer 0 15))
+  (check-type arg3 (integer 0 15))
+
+  (let* ((val1 (cpu/register:get-value (nth arg1 (cpu/core:registers core))))
+         (val2 (cpu/register:get-value (nth arg2 (cpu/core:registers core))))
+         (reg (nth arg3 (cpu/core:registers core))))
+    (cpu/register:set-value reg (%div core val1 val2 #'mod :signed t))))

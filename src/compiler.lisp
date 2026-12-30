@@ -115,7 +115,13 @@
 (defmethod compile-instruction ((operator (eql :div)) operands)
   (compile-alu-instruction operator operands))
 
+(defmethod compile-instruction ((operator (eql :sdiv)) operands)
+  (compile-alu-instruction operator operands))
+
 (defmethod compile-instruction ((operator (eql :mod)) operands)
+  (compile-alu-instruction operator operands))
+
+(defmethod compile-instruction ((operator (eql :smod)) operands)
   (compile-alu-instruction operator operands))
 
 (defmethod compile-instruction ((operator (eql :halt)) operands)
