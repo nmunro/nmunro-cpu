@@ -14,21 +14,22 @@
 
 (defun memory-mode (addr)
   (check-type addr (integer #x000 #xFFF))
+
   (etypecase addr
     ((integer #x000 #x7FF) :video)
     ((integer #x800 #xBFF) :stack)
     ((integer #xC00 #xFFF) :user)))
 
-(defun read-address (addr address-mode)
+(defun read-address (memory addr address-mode)
   (let ((mode (memory-mode addr)))
     (unless (eql mode address-mode)
       (error 'memory-out-of-bounds-error :mode mode))
 
-    (cpu/memory:read-memory addr)))
+    (cpu/memory:read-memory memory addr)))
 
-(defun write-address (addr address-mode value)
+(defun write-address (memory addr address-mode value)
   (let ((mode (memory-mode addr)))
     (unless (eql mode address-mode)
       (error 'memory-out-of-bounds-error :mode mode))
 
-    (cpu/memory:write-memory addr value)))
+    (cpu/memory:write-memory memory addr value)))

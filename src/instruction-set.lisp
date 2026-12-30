@@ -79,8 +79,8 @@
 
   (let* ((memory (logior (ash arg2 4) arg3))
          (register (nth arg1 (cpu/core:registers core)))
-         (high (cpu/mmu:read-address memory :user))
-         (low (cpu/mmu:read-address (1+ memory) :user)))
+         (high (cpu/mmu:read-address (cpu/core:memory core) memory :user))
+         (low (cpu/mmu:read-address (cpu/core:memory core) (1+ memory) :user)))
     (cpu/register:set-value register (cpu/utils:join-word high low))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :loadi)) arg1 arg2 arg3)
@@ -105,8 +105,8 @@
          (register (nth arg1 (cpu/core:registers core))))
     (multiple-value-bind (high low)
         (cpu/utils:split-word (cpu/register:get-value register))
-      (cpu/mmu:write-address memory :user high)
-      (cpu/mmu:write-address (1+ memory) :user low))))
+      (cpu/mmu:write-address (cpu/core:memory core) memory :user high)
+      (cpu/mmu:write-address (cpu/core:memory core) (1+ memory) :user low))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) op arg1 arg2 arg3)
   (declare (ignore arg1))

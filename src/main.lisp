@@ -4,7 +4,9 @@
 
 (in-package #:cpu)
 
-(defparameter *cpu* (make-instance 'cpu/core:cpu :registers (cpu/register:make-registers 16)))
+(defparameter *cpu* (make-instance 'cpu/core:cpu
+                                   :registers (cpu/register:make-registers 16)
+                                   :memory (cpu/memory:make-memory)))
 (defparameter *video-bg-pair* 1)
 (defparameter *debug-log* nil)
 (defparameter *debug-log-limit* 64)
@@ -89,7 +91,7 @@
         (top 2)
         (win-ptr (charms::window-pointer win)))
     (draw-box win left top 80 24 " Display (80x24) ")
-    (let ((data (loop :for x :from #x000 :to #x7FF :collect (cpu/mmu:read-address x :video)))
+    (let ((data (loop :for x :from #x000 :to #x7FF :collect (cpu/mmu:read-address (cpu/core:memory *cpu*) x :video)))
           (counter 0))
       (dotimes (y 24)
         (dotimes (x 80)
@@ -216,8 +218,8 @@
                      (format s "~3,'0X:" base-addr)
                      (loop :for addr :from base-addr :to row-end :by 2
                            :do (format s " ~2,'0X~2,'0X"
-                                       (cpu/mmu:read-address addr :stack)
-                                       (cpu/mmu:read-address (1+ addr) :stack))))))
+                                       (cpu/mmu:read-address (cpu/core:memory *cpu*) addr :stack)
+                                       (cpu/mmu:read-address (cpu/core:memory *cpu*) (1+ addr) :stack))))))
             (charms:write-string-at-point win line text-x y)))))))
 
 (defun format-user-row (base-addr)
@@ -225,7 +227,7 @@
   (with-output-to-string (s)
     (format s "~2,'0X:" (ash base-addr -4))
     (loop :for addr :from base-addr :below (+ base-addr 16)
-          :do (format s " ~2,'0X" (cpu/mmu:read-address addr :user)))))
+          :do (format s " ~2,'0X" (cpu/mmu:read-address (cpu/core:memory *cpu*) addr :user)))))
 
 (defun draw-user-memory (win screen-width screen-height)
   "Draw all 1024 bytes of :user memory (#xC00..#xFFF) in 16-byte rows with offset and cell legend."

@@ -12,7 +12,8 @@
            #:execute
            #:status
            #:registers
-           #:run))
+           #:run
+           #:memory))
 
 (in-package #:cpu/core)
 
@@ -26,7 +27,8 @@
   ((registers       :initarg :registers :initform (error "Must provide registers") :reader registers)
    (program-counter :initarg :pc        :initform 0                                :accessor pc)
    (stack-pointer   :initarg :sp        :initform 0                                :accessor sp)
-   (status          :initarg :status    :initform #b0000000000000000               :accessor status))
+   (status          :initarg :status    :initform #b0000000000000000               :accessor status)
+   (memory          :initarg :memory    :initform (error "Must provide memory")    :reader memory))
   (:documentation "A core provides a way to dispatch execute methods on specialist modules"))
 
 (defgeneric zero (cpu)
@@ -87,10 +89,10 @@
 (defgeneric fetch (core)
   (:documentation "Fetches the next instruction")
   (:method ((core cpu))
-    (values (cpu/mmu:read-address (pc core) :user)
-            (cpu/mmu:read-address (+ (pc core) 1) :user)
-            (cpu/mmu:read-address (+ (pc core) 2) :user)
-            (cpu/mmu:read-address (+ (pc core) 3) :user))))
+    (values (cpu/mmu:read-address (memory core) (pc core) :user)
+            (cpu/mmu:read-address (memory core) (+ (pc core) 1) :user)
+            (cpu/mmu:read-address (memory core) (+ (pc core) 2) :user)
+            (cpu/mmu:read-address (memory core) (+ (pc core) 3) :user))))
 
 (defgeneric decode (core operator)
   (:documentation "Decodes the next instruction"))
