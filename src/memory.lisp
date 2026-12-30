@@ -3,19 +3,17 @@
   (:export #:read-memory
            #:write-memory
            #:make-memory
-           #:headers
            #:memory
            #:size))
 
 (in-package #:cpu/memory)
 
 (defclass memory ()
-  ((headers :initarg :headers :initform (list "Offset" "0" "1" "2" "3" "4" "5" "6" "7" "8" "9" "A" "B" "C" "D" "E" "F") :reader headers)
-   (memory  :initarg :memory  :initform (make-array '(256 16) :initial-element #x0) :reader memory))
+  ((memory :initarg :memory :initform (make-array '(256 16) :initial-element #x0) :reader memory))
   (:documentation ""))
 
-(defun make-memory ()
-  (make-instance 'memory))
+(defun make-memory (&key (x 256) (y 16))
+  (make-instance 'memory :memory (make-array (list x  y) :initial-element #x0)))
 
 (defgeneric size (memory)
   (:documentation "Return the total size of the memory")

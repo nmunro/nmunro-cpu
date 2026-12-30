@@ -13,12 +13,13 @@
              (format stream "Memory Out Of Bounds"))))
 
 (defun memory-mode (addr)
-  (check-type addr (integer #x000 #xFFF))
+  (check-type addr integer)
 
-  (etypecase addr
+  (typecase addr
     ((integer #x000 #x7FF) :video)
     ((integer #x800 #xBFF) :stack)
-    ((integer #xC00 #xFFF) :user)))
+    ((integer #xC00 #xFFF) :user)
+    (t (error 'memory-out-of-bounds-error))))
 
 (defun read-address (memory addr address-mode)
   (let ((mode (memory-mode addr)))

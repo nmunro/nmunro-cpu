@@ -10,17 +10,17 @@
 (define-condition illegal-register-error (error)
   ((register :initarg :register :initform nil :reader register))
   (:report (lambda (c stream)
-             (format stream "Ilegal register: ~A" (register c)))))
+             (format stream "Illegal register: ~A" (register c)))))
 
 (define-condition illegal-memory-address-error (error)
   ((address :initarg :address :initform nil :reader address))
   (:report (lambda (c stream)
-             (format stream "Ilegal memory address: ~A" (address c)))))
+             (format stream "Illegal memory address: ~A" (address c)))))
 
 (define-condition illegal-literal-error (error)
   ((value :initarg :value :initform nil :reader value))
   (:report (lambda (c stream)
-             (format stream "Ilegal numeric literal: ~A" (value c)))))
+             (format stream "Illegal numeric literal: ~A" (value c)))))
 
 (defun format-value (val)
   (format nil "~2,'0X" val))
@@ -28,12 +28,12 @@
 (defun format-register (reg)
   (check-type reg string)
 
-  (unless (or (= 2 (length reg))
-              (= 3 (length reg)))
+  (unless (and (or (= 2 (length reg)) (= 3 (length reg)))
+               (char-equal #\r (char reg 0)))
     (error 'illegal-register-error :register reg))
 
   (let ((r (parse-integer (subseq reg 1))))
-    (when (> (parse-integer (subseq reg 1)) 15)
+    (unless (<= 0 r 15)
       (error 'illegal-register-error :register reg))
 
     (format-value r)))
@@ -129,6 +129,10 @@
 
   (let ((op (position operator cpu/instruction-set:*operators*)))
     (format nil "~2,'0X000000" op)))
+
+(defmethod compile-instruction (operator operands)
+  (declare (ignore operands))
+  (error 'cpu/instruction-set:illegal-instruction-error :instruction operator))
 
 (defun format-operands (operands)
   (string-trim *white-space* operands))

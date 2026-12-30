@@ -2,9 +2,7 @@
   (:use #:cl)
   (:shadow #:load)
   (:export #:*operators*
-           #:halt-condition
-           #:illegal-instruction-error
-           #:pc))
+           #:illegal-instruction-error))
 
 (in-package #:cpu/instruction-set)
 
@@ -12,7 +10,7 @@
   ((instruction :initarg :instruction :initform nil :reader instruction))
   (:report (lambda (c stream)
              (declare (ignore c))
-             (format stream "Ilegal instruction"))))
+             (format stream "Illegal instruction"))))
 
 (defparameter *operators*
   (list

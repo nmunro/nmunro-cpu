@@ -28,7 +28,7 @@
         :do (cpu/mmu:write-address (cpu/core:memory cpu) num :video byte)))
 
 (defun scan-for-program (cpu)
-  (unless (remove 0 (loop :for x :from #xC00 :to #xFFF :collect (cpu/mmu:read-address (cpu/core:memory cpu) x :user)))
+  (when (loop :for x :from #xC00 :to #xFFF :always (zerop (cpu/mmu:read-address (cpu/core:memory cpu) x :user)))
     (setf (cpu/core:zero cpu) 1)))
 
 (defun load-program (cpu program)

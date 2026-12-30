@@ -27,19 +27,6 @@
         (charms/ll:color-pair *video-bg-pair*))
       charms/ll:a_reverse))
 
-(defun draw-panel (win title focused-p body-fn)
-  "Clear WIN, draw a border, show TITLE with a focus marker, and render BODY-FN."
-  (charms:clear-window win)
-  (charms/ll:box (charms::window-pointer win) 0 0)
-  (charms:write-string-at-point
-   win
-   (if focused-p
-       (format nil "[~A *]" title)
-       (format nil "[ ~A ]" title))
-   2 0)
-  (funcall body-fn win)
-  (charms:refresh-window win))
-
 (defun draw-card (win title body-fn)
   "Clear WIN, draw its border and TITLE, and render BODY-FN."
   (charms/ll:werase (charms::window-pointer win))
@@ -324,9 +311,8 @@
                 (unless (cpu/core:halt *cpu*)
                   (cpu/core:run *cpu*))
 
-                (simple-type-error (c)
-                  (declare (ignore c))
-                  (log-message "ERROR: Invalid register")
+                (type-error (c)
+                  (log-message (format nil "ERROR: ~A" c))
                   (setf (cpu/core:halt *cpu*) 1))
 
                 (cpu/alu:zero-division-error (c)
