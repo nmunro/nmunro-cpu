@@ -71,6 +71,21 @@
 (defgeneric compile-instruction (operator operands)
   (:documentation "Compiles an instruction"))
 
+(defun compile-alu-instruction (operator operands)
+  (let ((op (position operator cpu/instruction-set:*operators*)))
+    (format nil "~A~A~A~A"
+            (format-value op)
+            (format-register (string-trim '(#\Space) (nth 0 operands)))
+            (format-register (string-trim '(#\Space) (nth 1 operands)))
+            (format-register (string-trim '(#\Space) (nth 2 operands))))))
+
+(defun compile-load-store-instruction (operator operands)
+  (let ((op (position operator cpu/instruction-set:*operators*)))
+    (format nil "~A~A~A"
+            (format-value op)
+            (format-register (string-trim '(#\Space) (nth 0 operands)))
+            (format-memory (string-trim '(#\Space) (nth 1 operands))))))
+
 (defmethod compile-instruction ((operator (eql :loadi)) operands)
   (let ((op (position operator cpu/instruction-set:*operators*))
         (val (parse-literal (string-trim '(#\Space) (nth 1 operands)))))
@@ -83,42 +98,25 @@
           (format-value low)))))
 
 (defmethod compile-instruction ((operator (eql :load)) operands)
-  (let ((op (position operator cpu/instruction-set:*operators*)))
-    (format nil "~A~A~A"
-            (format-value op)
-            (format-register (string-trim '(#\Space) (nth 0 operands)))
-            (format-memory (string-trim '(#\Space) (nth 1 operands))))))
+  (compile-load-store-instruction operator operands))
 
 (defmethod compile-instruction ((operator (eql :store)) operands)
-  (let ((op (position operator cpu/instruction-set:*operators*)))
-    (format nil "~A~A~A"
-            (format-value op)
-            (format-register (string-trim '(#\Space) (nth 0 operands)))
-            (format-memory (string-trim '(#\Space) (nth 1 operands))))))
+  (compile-load-store-instruction operator operands))
 
 (defmethod compile-instruction ((operator (eql :add)) operands)
-  (let ((op (position operator cpu/instruction-set:*operators*)))
-    (format nil "~A~A~A~A"
-            (format-value op)
-            (format-register (string-trim '(#\Space) (nth 0 operands)))
-            (format-register (string-trim '(#\Space) (nth 1 operands)))
-            (format-register (string-trim '(#\Space) (nth 2 operands))))))
+  (compile-alu-instruction operator operands))
 
 (defmethod compile-instruction ((operator (eql :sub)) operands)
-  (let ((op (position operator cpu/instruction-set:*operators*)))
-    (format nil "~A~A~A~A"
-            (format-value op)
-            (format-register (string-trim '(#\Space) (nth 0 operands)))
-            (format-register (string-trim '(#\Space) (nth 1 operands)))
-            (format-register (string-trim '(#\Space) (nth 2 operands))))))
+  (compile-alu-instruction operator operands))
 
 (defmethod compile-instruction ((operator (eql :mul)) operands)
-  (let ((op (position operator cpu/instruction-set:*operators*)))
-    (format nil "~A~A~A~A"
-            (format-value op)
-            (format-register (string-trim '(#\Space) (nth 0 operands)))
-            (format-register (string-trim '(#\Space) (nth 1 operands)))
-            (format-register (string-trim '(#\Space) (nth 2 operands))))))
+  (compile-alu-instruction operator operands))
+
+(defmethod compile-instruction ((operator (eql :div)) operands)
+  (compile-alu-instruction operator operands))
+
+(defmethod compile-instruction ((operator (eql :mod)) operands)
+  (compile-alu-instruction operator operands))
 
 (defmethod compile-instruction ((operator (eql :halt)) operands)
   (declare (ignore operands))

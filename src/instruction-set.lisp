@@ -21,18 +21,19 @@
     :store
     :loadi ; load immediate
 
+    ;; video
     :vload
     :vstore
-    :sload
-    :sstore
+    :clsc
 
     ;; stack operators
-    :push
-    :pop
+    :sload
+    :sstore
 
     ;; Logical operators
     :and
     :or
+    :not
     :xor
     :eq
     :neq
@@ -41,11 +42,21 @@
     :lt
     :lte
 
+    :jmp
+    :jeq
+    :jneq
+    :j0
+    :call
+    :ret
+
     ;; alu operators
     :add
     :sub
     :mul
-    :div))
+    :div
+    :mod
+    :sdiv
+    :smod))
 
 (defmethod cpu/core:decode ((core cpu/core:cpu) (operator integer))
   (declare (ignore core))

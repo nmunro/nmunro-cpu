@@ -327,6 +327,10 @@
                   (log-message "ERROR: Invalid register")
                   (setf (cpu/core:halt *cpu*) 1))
 
+                (cpu/alu:zero-division-error (c)
+                  (log-message "ERROR: ~A" c)
+                  (setf (cpu/core:halt *cpu*) 1))
+
                 (cpu/mmu:memory-out-of-bounds-error (c)
                   (log-message "ERROR: ~A" c)
                   (setf (cpu/core:halt *cpu*) 1))
