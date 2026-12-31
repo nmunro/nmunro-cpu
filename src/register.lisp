@@ -4,14 +4,14 @@
            #:make-register
            #:make-registers
            #:set-value
-           #:get-value))
+           #:get-value
+           #:width))
 
 (in-package #:cpu/register)
 
-
 (defclass register ()
   ((name  :initarg  :name  :initform (error "Must provide a name") :reader   name)
-   (width :initarg  :width :initform 16                            :reader   width)
+   (width :initarg  :width :initform #xFFFF                        :reader   width)
    (value :initarg  :value :initform 0                             :accessor value)))
 
 (defmethod print-object ((reg register) stream)
@@ -29,4 +29,4 @@
   (setf (value register) value))
 
 (defun get-value (register)
-  (logand (value register) #xFFFF))
+  (logand (value register) (width register)))

@@ -172,7 +172,7 @@
                              (write-string sep s))
                            (format s "~4A ~16,'0B"
                                    (format nil "r~D:" idx)
-                                   (logand (cpu/register:get-value (nth idx regs)) #xFFFF)))))))
+                                   (logand (cpu/register:get-value (nth idx regs)) (cpu/core:register-width *cpu*))))))))
                  (trimmed (subseq line 0 (min (length line) (- inner-w 2))))
                  (pad (max 1 (floor (- inner-w (length trimmed)) 2))))
             (charms:write-string-at-point win trimmed (+ left 1 pad) (+ top 1 row))))

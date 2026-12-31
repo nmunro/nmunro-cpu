@@ -1,10 +1,23 @@
 (uiop:define-package cpu/mmu
   (:use #:cl)
-  (:export #:read-address
+  (:export #:*video-start*
+           #:*video-end*
+           #:*stack-start*
+           #:*stack-end*
+           #:*user-start*
+           #:*user-end*
+           #:read-address
            #:write-address
            #:memory-out-of-bounds-error))
 
 (in-package #:cpu/mmu)
+
+(defparameter *video-start* #x000)
+(defparameter *video-end*   #x7FF)
+(defparameter *stack-start* #x800)
+(defparameter *stack-end*   #xBFF)
+(defparameter *user-start*  #xC00)
+(defparameter *user-end*    #xFFF)
 
 (define-condition memory-out-of-bounds-error (error)
   ((mode :initarg :mode :reader mode))
@@ -15,10 +28,10 @@
 (defun memory-mode (addr)
   (check-type addr integer)
 
-  (typecase addr
-    ((integer #x000 #x7FF) :video)
-    ((integer #x800 #xBFF) :stack)
-    ((integer #xC00 #xFFF) :user)
+  (cond
+    ((<= *video-start* addr *video-end*) :video)
+    ((<= *stack-start* addr *stack-end*) :stack)
+    ((<= *user-start* addr *user-end*)   :user)
     (t (error 'memory-out-of-bounds-error))))
 
 (defun read-address (memory addr address-mode)

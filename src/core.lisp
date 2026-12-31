@@ -13,7 +13,8 @@
            #:status
            #:registers
            #:run
-           #:memory))
+           #:memory
+           #:register-width))
 
 (in-package #:cpu/core)
 
@@ -21,7 +22,7 @@
 (defparameter *carry-flag* 1)
 (defparameter *overflow-flag* 2)
 (defparameter *negative-flag* 3)
-(defparameter *halt-flag* 15)
+(defparameter *halt-flag* 8)
 
 (defclass cpu ()
   ((registers       :initarg :registers :initform (error "Must provide registers") :reader registers)
@@ -30,6 +31,11 @@
    (status          :initarg :status    :initform #b0000000000000000               :accessor status)
    (memory          :initarg :memory    :initform (error "Must provide memory")    :reader memory))
   (:documentation "A core provides a way to dispatch execute methods on specialist modules"))
+
+(defgeneric register-width (cpu)
+  (:documentation "Get the register width")
+  (:method ((core cpu))
+    (cpu/register:width (first (registers core)))))
 
 (defgeneric zero (cpu)
   (:documentation "Get's the zero flag from the status register")
