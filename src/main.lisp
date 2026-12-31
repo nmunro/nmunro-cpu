@@ -4,9 +4,7 @@
 
 (in-package #:cpu)
 
-(defparameter *cpu* (make-instance 'cpu/core:cpu
-                                   :registers (cpu/register:make-registers 16)
-                                   :memory (cpu/memory:make-memory)))
+(defparameter *cpu* nil)
 (defparameter *video-bg-pair* 1)
 (defparameter *debug-log* nil)
 (defparameter *debug-log-limit* 64)
@@ -254,8 +252,9 @@
                          (format-user-row left-addr))))
           (charms:write-string-at-point win line (+ left 2) y))))))
 
-(defun main (&optional program)
+(defun main (&optional program &key (refresh-rate 32))
   (setf *debug-log* nil)
+  (setf *cpu* (make-instance 'cpu/core:cpu :registers (cpu/register:make-registers 16) :memory (cpu/memory:make-memory)))
   (cpu/rom:init *cpu* program)
 
   (charms:with-curses ()
@@ -274,8 +273,8 @@
         (charms:enable-non-blocking-mode win-a)
         (charms:enable-non-blocking-mode win-b)
 
-        (charms/ll:wtimeout (charms::window-pointer win-a) 250)
-        (charms/ll:wtimeout (charms::window-pointer win-b) 250)
+        (charms/ll:wtimeout (charms::window-pointer win-a) refresh-rate)
+        (charms/ll:wtimeout (charms::window-pointer win-b) refresh-rate)
 
         (unwind-protect
           (loop

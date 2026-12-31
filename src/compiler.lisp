@@ -6,6 +6,12 @@
 
 (defparameter *white-space* (list #\Newline #\Space #\Tab))
 (defparameter *number-bases* '((#\b . 2) (#\o . 8) (#\d . 10) (#\x . 16)))
+(defparameter *labels* nil)
+
+(define-condition illegal-label-error (error)
+  ((label :initarg :label :initform nil :reader label))
+  (:report (lambda (c stream)
+             (format stream "Illegal label: ~A" (label c)))))
 
 (define-condition illegal-register-error (error)
   ((register :initarg :register :initform nil :reader register))
@@ -22,10 +28,15 @@
   (:report (lambda (c stream)
              (format stream "Illegal numeric literal: ~A" (value c)))))
 
-(defun format-number (val)
-  (format nil "~2,'0X" val))
+(define-condition illegal-operand-count-error (error)
+  ((operator :initarg :operator :initform nil :reader operator)
+   (expected :initarg :expected :initform 0   :reader expected)
+   (got      :initarg :got      :initform 0   :reader got))
+  (:report (lambda (c stream)
+             (format stream "Illegal operand count for ~A: expected ~D, got ~D"
+                     (operator c) (expected c) (got c)))))
 
-(defun format-register (reg)
+(defun parse-register (reg)
   (check-type reg string)
 
   (unless (and (or (= 2 (length reg)) (= 3 (length reg)))
@@ -36,9 +47,9 @@
     (unless (<= 0 r 15)
       (error 'illegal-register-error :register reg))
 
-    (format-number r)))
+    r))
 
-(defun format-memory (val)
+(defun parse-address (val)
   (check-type val string)
 
   (unless (and (uiop:string-prefix-p "[" val)
@@ -49,7 +60,8 @@
 
   (let ((offset (subseq val 1 3))
         (cell (subseq val 4 5)))
-    (format nil "~2,'0X~2,'0X" (parse-integer offset :radix 16) (parse-integer cell :radix 16))))
+    (list (parse-integer offset :radix 16)
+          (parse-integer cell :radix 16))))
 
 (defun parse-literal (literal)
   "Parses a literal and converts it into a number"
@@ -68,108 +80,57 @@
 
       val)))
 
-(defun compile-alu-instruction (operator operands)
-  (let ((op (position operator cpu/instruction-set:*operators*)))
-    (format nil "~A~A~A~A"
-            (format-number op)
-            (format-register (string-trim '(#\Space) (nth 0 operands)))
-            (format-register (string-trim '(#\Space) (nth 1 operands)))
-            (format-register (string-trim '(#\Space) (nth 2 operands))))))
+(defgeneric encode-operand (kind token)
+  (:documentation "Encodes the operand for an operator")
+  (:method ((kind (eql :reg)) (token string))
+    (declare (ignore kind))
 
-(defun compile-load-store-instruction (operator operands)
-  (let ((op (position operator cpu/instruction-set:*operators*)))
-    (format nil "~A~A~A"
-            (format-number op)
-            (format-register (string-trim '(#\Space) (nth 0 operands)))
-            (format-memory (string-trim '(#\Space) (nth 1 operands))))))
+    (list (parse-register token)))
 
-(defun compile-shift-instruction (operator operands)
-  (let ((op (position operator cpu/instruction-set:*operators*)))
-    (format nil "~A~A~A~A"
-            (format-number op)
-            (format-register (string-trim '(#\Space) (nth 0 operands)))
-            (format-number (logand (parse-literal (string-trim '(#\Space) (nth 1 operands))) #xFF))
-            (format-register (string-trim '(#\Space) (nth 2 operands))))))
+  (:method ((kind (eql :addr)) (token string))
+    (declare (ignore kind))
 
-(defgeneric compile-instruction (operator operands)
-  (:documentation "Compiles an instruction"))
+    (parse-address token))
 
-(defmethod compile-instruction ((operator (eql :loadi)) operands)
-  (let ((op (position operator cpu/instruction-set:*operators*))
-        (val (parse-literal (string-trim '(#\Space) (nth 1 operands)))))
-    (multiple-value-bind (high low)
-        (cpu/utils:split-word val)
-      (format nil "~A~A~A~A"
-          (format-number op)
-          (format-register (string-trim '(#\Space) (nth 0 operands)))
-          (format-number high)
-          (format-number low)))))
+  (:method ((kind (eql :byte)) (token string))
+    (declare (ignore kind))
 
-(defmethod compile-instruction ((operator (eql :load)) operands)
-  (compile-load-store-instruction operator operands))
+    (let ((val (parse-literal token)))
+      (unless (typep val '(or (signed-byte 8) (unsigned-byte 8)))
+        (error 'illegal-literal-error :value token))
 
-(defmethod compile-instruction ((operator (eql :store)) operands)
-  (compile-load-store-instruction operator operands))
+      (list (logand val #xFF))))
 
-(defmethod compile-instruction ((operator (eql :vstore)) operands)
-  (compile-load-store-instruction operator operands))
+  (:method ((kind (eql :word)) (token string))
+    (declare (ignore kind))
 
-(defmethod compile-instruction ((operator (eql :add)) operands)
-  (compile-alu-instruction operator operands))
+    (multiple-value-list (cpu/utils:split-word (parse-literal token))))
 
-(defmethod compile-instruction ((operator (eql :sub)) operands)
-  (compile-alu-instruction operator operands))
+  (:method ((kind (eql :label)) (token string))
+    (declare (ignore kind))
 
-(defmethod compile-instruction ((operator (eql :mul)) operands)
-  (compile-alu-instruction operator operands))
+    (let ((addr (gethash (string-upcase token) *labels*)))
+      (if (null addr)
+        (error 'illegal-label-error :label token))
+        (multiple-value-list (cpu/utils:split-word addr)))))
 
-(defmethod compile-instruction ((operator (eql :div)) operands)
-  (compile-alu-instruction operator operands))
+(defun compile-instruction (operator operands)
+  "Compiles an instruction into a 4-byte list."
+  (let ((entry (assoc operator cpu/instruction-set:*operators*)))
+    (unless entry
+      (error 'cpu/instruction-set:illegal-instruction-error :instruction operator))
 
-(defmethod compile-instruction ((operator (eql :sdiv)) operands)
-  (compile-alu-instruction operator operands))
+    (let ((spec (cdr entry))
+          (op (position operator cpu/instruction-set:*operators* :key #'car)))
+      (unless (= (length operands) (length spec))
+        (error 'illegal-operand-count-error
+               :operator operator
+               :expected (length spec)
+               :got (length operands)))
 
-(defmethod compile-instruction ((operator (eql :mod)) operands)
-  (compile-alu-instruction operator operands))
-
-(defmethod compile-instruction ((operator (eql :smod)) operands)
-  (compile-alu-instruction operator operands))
-
-(defmethod compile-instruction ((operator (eql :clrscr)) operands)
-  (declare (ignore operands))
-
-  (let ((op (position operator cpu/instruction-set:*operators*)))
-    (format nil "~2,'0X000000" op)))
-
-(defmethod compile-instruction ((operator (eql :ash)) operands)
-  (compile-shift-instruction operator operands))
-
-(defmethod compile-instruction ((operator (eql :lsh)) operands)
-  (compile-shift-instruction operator operands))
-
-(defmethod compile-instruction ((operator (eql :halt)) operands)
-  (declare (ignore operands))
-
-  (let ((op (position operator cpu/instruction-set:*operators*)))
-    (format nil "~2,'0X000000" op)))
-
-(defmethod compile-instruction ((operator (eql :not)) operands)
-  (let ((op (position operator cpu/instruction-set:*operators*)))
-    (format nil "~A~A~A00"
-            (format-number op)
-            (format-register (string-trim '(#\Space) (nth 0 operands)))
-            (format-register (string-trim '(#\Space) (nth 1 operands))))))
-
-(defmethod compile-instruction ((operator (eql :neg)) operands)
-  (let ((op (position operator cpu/instruction-set:*operators*)))
-    (format nil "~A~A~A00"
-            (format-number op)
-            (format-register (string-trim '(#\Space) (nth 0 operands)))
-            (format-register (string-trim '(#\Space) (nth 1 operands))))))
-
-(defmethod compile-instruction (operator operands)
-  (declare (ignore operands))
-  (error 'cpu/instruction-set:illegal-instruction-error :instruction operator))
+      (let ((bytes (cons op (mapcan #'encode-operand spec operands))))
+        (assert (<= (length bytes) 4))
+        (append bytes (make-list (- 4 (length bytes)) :initial-element 0))))))
 
 (defun format-operands (operands)
   (string-trim *white-space* operands))
@@ -185,7 +146,9 @@
   (if (position #\Space line)
     (let ((operator (subseq line 0 (position #\Space line)))
           (operands (format-operands (subseq line (position #\Space line)))))
-      (process-operator operator (mapcar (lambda (x) (string-trim '(#\,) x)) (uiop:split-string operands :max 3 :separator ","))))
+      (process-operator operator
+                        (mapcar (lambda (x) (string-trim (cons #\, *white-space*) x))
+                                (uiop:split-string operands :max 3 :separator ","))))
     (process-operator line)))
 
 (defun filter-lines (lines)
@@ -195,9 +158,22 @@
                   (string-trim *white-space* (if comment (subseq item 0 comment) item))))
       lines)))
 
+(defun extract-labels (lines)
+  (loop :with addr = cpu/mmu:*user-start*
+        :for line :in lines
+        :if (uiop:string-suffix-p line ":")
+          :do (setf (gethash (string-upcase (subseq line 0 (1- (length line)))) *labels*) addr)
+        :else
+          :do (incf addr 4)
+          :and :collect line))
+
 (defun process (program)
+  (setf *labels* (make-hash-table :test #'equal))
+
   (with-open-file (s (make-pathname :type "bin" :defaults program) :direction :output :if-exists :supersede :element-type '(unsigned-byte 8))
-    (let* ((lines (filter-lines (uiop:read-file-lines program)))
-           (data (format nil "~{~A~}" (loop :for line :in lines :collect (compile-line (normalize-line line))))))
-      (loop :for i :from 0 :below (length data) :by 2
-            :do (write-byte (parse-integer data :start i :end (+ i 2) :radix 16) s)))))
+    (let* ((raw (uiop:read-file-lines program))
+           (clean (filter-lines raw))
+           (lines (extract-labels clean)))
+      (dolist (line lines)
+        (dolist (byte (compile-line (normalize-line line)))
+          (write-byte byte s))))))

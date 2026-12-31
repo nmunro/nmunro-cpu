@@ -62,7 +62,7 @@
 
 (defun %div (core val1 val2 div-fn &key (signed nil))
   (when (= 0 val2)
-      (error 'zero-division-error))
+    (error 'zero-division-error))
 
   (let* ((res (funcall div-fn (if signed (%to-signed val1) val1) (if signed (%to-signed val2) val2)))
          (wrapped (logand res (cpu/core:register-width core))))
@@ -80,6 +80,14 @@
       (setf (cpu/core:zero core) (if (%zero-p res) 1 0))
       (setf (cpu/core:negative core) (if (%negative-p res) 1 0))
       (setf (cpu/core:carry core) 0) ;; Will always be zero
+      (setf (cpu/core:overflow core) 0)
+    res))
+
+(defun %bitwise (core arg1 arg2 fn)
+  (let ((res (logand (funcall fn arg1 arg2) (cpu/core:register-width core))))
+      (setf (cpu/core:zero core) (if (%zero-p res) 1 0))
+      (setf (cpu/core:negative core) (if (%negative-p res) 1 0))
+      (setf (cpu/core:carry core) 0)
       (setf (cpu/core:overflow core) 0)
     res))
 
@@ -225,3 +233,39 @@
     (setf (cpu/core:carry core) 0)
     (setf (cpu/core:overflow core) (if (= val *signed-min*) 1 0))
     (cpu/register:set-value dest res)))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :and)) arg1 arg2 arg3)
+  "Bitwise and"
+  (declare (ignore op))
+  (check-type arg1 (integer 0 15))
+  (check-type arg2 (integer 0 15))
+  (check-type arg3 (integer 0 15))
+
+  (let* ((val1 (cpu/register:get-value (nth arg1 (cpu/core:registers core))))
+         (val2 (cpu/register:get-value (nth arg2 (cpu/core:registers core))))
+         (dest (nth arg3 (cpu/core:registers core))))
+    (cpu/register:set-value dest (%bitwise core val1 val2 #'logand))))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :or)) arg1 arg2 arg3)
+  "Bitwise or"
+  (declare (ignore op))
+  (check-type arg1 (integer 0 15))
+  (check-type arg2 (integer 0 15))
+  (check-type arg3 (integer 0 15))
+
+  (let* ((val1 (cpu/register:get-value (nth arg1 (cpu/core:registers core))))
+         (val2 (cpu/register:get-value (nth arg2 (cpu/core:registers core))))
+         (dest (nth arg3 (cpu/core:registers core))))
+    (cpu/register:set-value dest (%bitwise core val1 val2 #'logior))))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :xor)) arg1 arg2 arg3)
+  "Bitwise xor"
+  (declare (ignore op))
+  (check-type arg1 (integer 0 15))
+  (check-type arg2 (integer 0 15))
+  (check-type arg3 (integer 0 15))
+
+  (let* ((val1 (cpu/register:get-value (nth arg1 (cpu/core:registers core))))
+         (val2 (cpu/register:get-value (nth arg2 (cpu/core:registers core))))
+         (dest (nth arg3 (cpu/core:registers core))))
+    (cpu/register:set-value dest (%bitwise core val1 val2 #'logxor))))
