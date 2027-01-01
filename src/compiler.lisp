@@ -1,5 +1,6 @@
 (uiop:define-package cpu/compiler
   (:use #:cl)
+  (:import-from #:arrow-macros #:->)
   (:export #:process))
 
 (in-package #:cpu/compiler)
@@ -205,6 +206,25 @@
                   (string-trim *white-space* (if comment (subseq item 0 comment) item))))
       lines)))
 
+(defun partition-section (lines)
+  (let ((section :code)
+        (code-section nil)
+        (data-section nil))
+    (dolist (line lines)
+      (cond
+        ((string-equal line ".code")
+         (setf section :code))
+
+        ((string-equal line ".data")
+         (setf section :data))
+
+        ((eql section :code)
+         (push line code-section))
+
+        ((eql section :data)
+         (push line data-section))))
+    (append (nreverse code-section) (nreverse data-section))))
+
 (defun extract-labels (lines)
   (loop :with addr = cpu/mmu:*user-start*
         :for line :in lines
@@ -221,9 +241,7 @@
   (setf *labels* (make-hash-table :test #'equal))
 
   (with-open-file (s (make-pathname :type "bin" :defaults program) :direction :output :if-exists :supersede :element-type '(unsigned-byte 8))
-    (let* ((raw (uiop:read-file-lines program))
-           (clean (filter-lines raw))
-           (lines (extract-labels clean)))
+    (let ((lines (-> program uiop:read-file-lines filter-lines partition-section extract-labels)))
       (dolist (line lines)
         (dolist (byte (compile-line (normalize-line line)))
           (write-byte byte s))))))

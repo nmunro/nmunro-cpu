@@ -1,6 +1,9 @@
 ;; Demo & verification for addi and subi (unsigned 8-bit immediate 0..255)
 
 ;; 1. Non-destructive & in-place addi / subi
+
+.code
+
 loadi #d100, r0         ; r0 = 100 (#x0064)
 addi  r0, #d80, r1      ; r1 = 180 (#x00B4), r0 stays 100
 addi  r1, #d1, r1       ; r1 = 181 (#x00B5)

@@ -1,6 +1,13 @@
+.data
+
+msg:
+    dc.b "Hello hunni, I miss you!", #x00
+
+.code
+
 clrscr
 
-;; Print centered message on Row 5 (cols 27..52: #x1AB..#x1C4)
+;; Print centered message on Row 5 (cols 27..50: #x1AB..#x1C2)
 lea     msg, r0
 loadi   #x1AB, r1               ; Row 5, col 27 (#x190 + 27)
 call    print_str
@@ -60,6 +67,3 @@ skip_pixel:
     jneq    bit_loop
     addi    r14, #d80, r14      ; next row start += 80
     ret
-
-msg:
-    dc.b "Hello hunni, I miss you!", #x00

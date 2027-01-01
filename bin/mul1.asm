@@ -1,3 +1,5 @@
+.code
+
 loadi #x2, r0
 loadi #x4, r1
 mul r0, r1, r2

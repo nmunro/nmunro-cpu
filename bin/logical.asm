@@ -1,4 +1,7 @@
 ;; Truth-table inputs: each 4-bit nibble tests (1,1) (1,0) (0,1) (0,0)
+
+.code
+
 loadi #b1100110011001100, r0
 loadi #b1010101010101010, r1
 

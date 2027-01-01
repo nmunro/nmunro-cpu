@@ -2,7 +2,8 @@
   :version "0.0.1"
   :author "NMunro"
   :license "BSD"
-  :depends-on (:cl-charms)
+  :depends-on (:cl-charms
+               :arrow-macros)
   :components ((:module "src"
                 :components
                 ((:file "utils")

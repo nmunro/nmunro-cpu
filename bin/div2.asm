@@ -1,3 +1,5 @@
+.code
+
 loadi #d10, r0
 loadi #d3, r1
 div r0, r1, r2

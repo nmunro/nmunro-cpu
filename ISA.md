@@ -277,6 +277,8 @@ Directives are handled by `cpu/compiler` at assembly time and emit raw bytes rat
 
 | Directive | Syntax | Status | Description |
 |---|---|---|---|
+| `.code` | `.code` | **Done** | Switches output to the code section (default; emitted first starting at `#xC00`). |
+| `.data` | `.data` | **Done** | Switches output to the data section (automatically relocated after all `.code` lines). |
 | `dc.b` | `dc.b "text", #x00` | **Done** | Emits raw ASCII string bytes and/or byte literals into `:user` RAM at the current address. |
 | `dc.w` | `dc.w #x1234, #b...` | *Planned* | Emits 16-bit big-endian words into `:user` RAM (useful for sprite/lookup tables). |
 

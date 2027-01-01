@@ -1,3 +1,5 @@
+.code
+
 loadi #xFFFF, r0
 loadi #x00FF, r1
 sub r0, r1, r2
