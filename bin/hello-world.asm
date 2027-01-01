@@ -1,144 +1,65 @@
 clrscr
 
-loadi r1, #x80
+;; Print centered message on Row 5 (cols 27..52: #x1AB..#x1C4)
+lea     msg, r0
+loadi   #x1AB, r1               ; Row 5, col 27 (#x190 + 27)
+call    print_str
 
-vstore r1, [5C:8]
+;; 1-bit sprite renderer setup (Rows 10..18, cols 35..45)
+loadi   #x80, r1                ; cyan background pixel
+loadi   #x8000, r3              ; bit-15 threshold
+loadi   #x343, r14              ; Row 10, col 35 (#x320 + 35)
 
-vstore r1, [57:7]
-vstore r1, [57:8]
-vstore r1, [57:9]
-
-vstore r1, [52:6]
-vstore r1, [52:7]
-vstore r1, [52:8]
-vstore r1, [52:9]
-vstore r1, [52:A]
-
-vstore r1, [4D:5]
-vstore r1, [4D:6]
-vstore r1, [4D:7]
-vstore r1, [4D:8]
-vstore r1, [4D:9]
-vstore r1, [4D:A]
-vstore r1, [4D:B]
-
-vstore r1, [48:4]
-vstore r1, [48:5]
-vstore r1, [48:6]
-vstore r1, [48:7]
-vstore r1, [48:8]
-vstore r1, [48:9]
-vstore r1, [48:A]
-vstore r1, [48:B]
-vstore r1, [48:C]
-
-vstore r1, [43:3]
-vstore r1, [43:4]
-vstore r1, [43:5]
-vstore r1, [43:6]
-vstore r1, [43:7]
-vstore r1, [43:8]
-vstore r1, [43:9]
-vstore r1, [43:A]
-vstore r1, [43:B]
-vstore r1, [43:C]
-vstore r1, [43:D]
-
-vstore r1, [3E:3]
-vstore r1, [3E:4]
-vstore r1, [3E:5]
-vstore r1, [3E:6]
-vstore r1, [3E:A]
-vstore r1, [3E:B]
-vstore r1, [3E:C]
-vstore r1, [3E:D]
-
-vstore r1, [39:4]
-vstore r1, [39:5]
-vstore r1, [39:6]
-vstore r1, [39:A]
-vstore r1, [39:B]
-vstore r1, [39:C]
-
-vstore r1, [34:5]
-vstore r1, [34:B]
-
-loadi r0, #x48
-vstore r0, [1A:B]
-
-loadi r0, #x65
-vstore r0, [1A:C]
-
-loadi r0, #x6C
-vstore r0, [1A:D]
-
-loadi r0, #x6C
-vstore r0, [1A:E]
-
-loadi r0, #x6F
-vstore r0, [1A:F]
-
-loadi r0, #x20
-vstore r0, [1B:0]
-
-loadi r0, #x6D
-vstore r0, [1B:1]
-
-loadi r0, #x79
-vstore r0, [1B:2]
-
-loadi r0, #x20
-vstore r0, [1B:3]
-
-loadi r0, #x64
-vstore r0, [1B:4]
-
-loadi r0, #x65
-vstore r0, [1B:5]
-
-loadi r0, #x61
-vstore r0, [1B:6]
-
-loadi r0, #x72
-vstore r0, [1B:7]
-
-loadi r0, #x2C
-vstore r0, [1B:8]
-
-loadi r0, #x20
-vstore r0, [1B:9]
-
-loadi r0, #x49
-vstore r0, [1B:A]
-
-loadi r0, #x20
-vstore r0, [1B:B]
-
-loadi r0, #x6D
-vstore r0, [1B:C]
-
-loadi r0, #x69
-vstore r0, [1B:D]
-
-loadi r0, #x73
-vstore r0, [1B:E]
-
-loadi r0, #x73
-vstore r0, [1B:F]
-
-loadi r0, #x20
-vstore r0, [1C:0]
-
-loadi r0, #x79
-vstore r0, [1C:1]
-
-loadi r0, #x6F
-vstore r0, [1C:2]
-
-loadi r0, #x75
-vstore r0, [1C:3]
-
-loadi r0, #x21
-vstore r0, [1C:4]
+;; Draw all 9 heart rows via subroutine calls
+loadi   #b0010000010000000, r0  ;   #     #
+call    draw_row
+loadi   #b0111000111000000, r0  ;  ###   ###
+call    draw_row
+loadi   #b1111000111100000, r0  ; ####   ####
+call    draw_row
+loadi   #b1111111111100000, r0  ; ###########
+call    draw_row
+loadi   #b0111111111000000, r0  ;  #########
+call    draw_row
+loadi   #b0011111110000000, r0  ;   #######
+call    draw_row
+loadi   #b0001111100000000, r0  ;    #####
+call    draw_row
+loadi   #b0000111000000000, r0  ;     ###
+call    draw_row
+loadi   #b0000010000000000, r0  ;      #
+call    draw_row
 
 halt
+
+;; Subroutine: prints null-terminated string at r0 into video RAM starting at r1.
+print_str:
+    loadbi  r0, r2              ; r2 = user[r0] (sets Z=1 on #x00)
+    jeq     print_done
+    vstorei r2, r1              ; write ASCII char to video[r1]
+    addi    r0, #d1, r0         ; next char
+    addi    r1, #d1, r1         ; next screen cell
+    jmp     print_str
+
+print_done:
+    ret
+
+;; Subroutine: draws 16-bit bitmap in r0 starting at video address r14,
+;; then advances r14 down by one screen row (80 columns).
+draw_row:
+    cp      r14, r2             ; r2 = current row cursor
+
+bit_loop:
+    cmp     r0, r3              ; bit 15 is 0 when unsigned r0 < #x8000
+    jlt     skip_pixel
+    vstorei r1, r2              ; draw cyan pixel at video[r2]
+
+skip_pixel:
+    addi    r2, #d1, r2         ; cursor += 1
+    lsh     r0, #d1, r0         ; shift next pixel into bit 15 (Z=1 when done)
+    jneq    bit_loop
+    addi    r14, #d80, r14      ; next row start += 80
+    ret
+
+msg:
+    dc.b "Hello hunni, I miss you!", #x00

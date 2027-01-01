@@ -37,10 +37,10 @@
 (defparameter *operators*
   '((:halt . ())
     (:clrscr . ())
-    (:load . (:reg :addr))
+    (:load . (:addr :reg))
     (:store . (:reg :addr))
-    (:loadi . (:reg :word))
-    (:vload . (:reg :addr))
+    (:loadi . (:word :reg))
+    (:vload . (:addr :reg))
     (:vstore . (:reg :addr))
     (:vstorei . (:reg :reg))
     (:jmp . (:label))
@@ -76,11 +76,8 @@
     (:jsgte . (:label))
     (:jslt . (:label))
     (:jslte . (:label))
-
-    ;; @TODO
-    (:lea . (:reg :label))
+    (:lea . (:label :reg))
     (:loadbi . (:reg :reg))))
-
 
 (defmethod cpu/core:decode ((core cpu/core:cpu) (operator integer))
   (declare (ignore core))
@@ -95,27 +92,27 @@
   (setf (cpu/core:halt core) 1))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :load)) arg1 arg2 arg3)
-  "load <r_dst>, [<offset>:<cell>] -- Loads 16-bit big-endian word from :user RAM into r_dst"
+  "load [<offset>:<cell>], <r_dst> -- Loads 16-bit big-endian word from :user RAM into r_dst"
   (declare (ignore op))
-  (check-type arg1 (integer 0 15))
-  (check-type arg2 (unsigned-byte 8))
+  (check-type arg1 (unsigned-byte 8))
+  (check-type arg2 (integer 0 15))
   (check-type arg3 (integer 0 15))
 
-  (let* ((memory (logior (ash arg2 4) arg3))
-         (register (nth arg1 (cpu/core:registers core)))
+  (let* ((memory (logior (ash arg1 4) arg2))
+         (register (nth arg3 (cpu/core:registers core)))
          (high (cpu/mmu:read-address (cpu/core:memory core) memory :user))
          (low (cpu/mmu:read-address (cpu/core:memory core) (1+ memory) :user)))
     (cpu/register:set-value register (cpu/utils:join-word high low))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :loadi)) arg1 arg2 arg3)
-  "loadi <r_dst>, <word> -- Loads 16-bit immediate (arg2=hi, arg3=lo) into r_dst"
+  "loadi <word>, <r_dst> -- Loads 16-bit immediate (arg1=hi, arg2=lo) into r_dst"
   (declare (ignore op))
-  (check-type arg1 (integer 0 15))
+  (check-type arg1 (unsigned-byte 8))
   (check-type arg2 (unsigned-byte 8))
-  (check-type arg3 (unsigned-byte 8))
+  (check-type arg3 (integer 0 15))
 
-  (let* ((register (nth arg1 (cpu/core:registers core)))
-         (value (cpu/utils:join-word arg2 arg3)))
+  (let* ((register (nth arg3 (cpu/core:registers core)))
+         (value (cpu/utils:join-word arg1 arg2)))
     (cpu/register:set-value register value)))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :store)) arg1 arg2 arg3)
@@ -134,14 +131,14 @@
 
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :vload)) arg1 arg2 arg3)
-  "vload <r_dst>, [<offset>:<cell>] -- Loads 1 byte from :video RAM into r_dst (zero-extended)"
+  "vload [<offset>:<cell>], <r_dst> -- Loads 1 byte from :video RAM into r_dst (zero-extended)"
   (declare (ignore op))
-  (check-type arg1 (integer 0 15))
-  (check-type arg2 (unsigned-byte 8))
+  (check-type arg1 (unsigned-byte 8))
+  (check-type arg2 (integer 0 15))
   (check-type arg3 (integer 0 15))
 
-  (let* ((register (nth arg1 (cpu/core:registers core)))
-         (memory (cpu/mmu:read-address (cpu/core:memory core) (logior (ash arg2 4) arg3) :video)))
+  (let* ((register (nth arg3 (cpu/core:registers core)))
+         (memory (cpu/mmu:read-address (cpu/core:memory core) (logior (ash arg1 4) arg2) :video)))
     (cpu/register:set-value register memory)))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :vstore)) arg1 arg2 arg3)
@@ -333,6 +330,24 @@
   (let ((src (nth arg1 (cpu/core:registers core)))
         (dest (nth arg2 (cpu/core:registers core))))
     (cpu/register:set-value dest (cpu/register:get-value src))))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :loadbi)) arg1 arg2 arg3)
+  "loadbi <r_addr>, <r_dest>"
+  (declare (ignore op arg3))
+  (check-type arg1 (integer 0 15))
+  (check-type arg2 (integer 0 15))
+
+  (let* ((addr (cpu/register:get-value (nth arg1 (cpu/core:registers core))))
+         (val (cpu/mmu:read-address (cpu/core:memory core) addr :user))
+         (dest (nth arg2 (cpu/core:registers core))))
+    (setf (cpu/core:zero core) (if (zerop val) 1 0))
+    (cpu/register:set-value dest val)))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :lea)) arg1 arg2 arg3)
+  "lea <r_addr>, <r_dest> -- Loads a 16 bit address into the destination register"
+  (declare (ignore op))
+
+  (cpu/core:execute core :loadi arg1 arg2 arg3))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) op arg1 arg2 arg3)
   (declare (ignore arg1))

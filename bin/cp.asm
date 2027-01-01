@@ -1,4 +1,4 @@
 start:
-    loadi r0, #d5
+    loadi #d5, r0
     cp r0, r1
     halt

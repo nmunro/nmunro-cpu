@@ -5,6 +5,7 @@
 (in-package #:cpu/compiler)
 
 (defparameter *white-space* (list #\Newline #\Space #\Tab))
+(defparameter *delimiters* (cons #\, *white-space*))
 (defparameter *number-bases* '((#\b . 2) (#\o . 8) (#\d . 10) (#\x . 16)))
 (defparameter *labels* nil)
 
@@ -35,6 +36,15 @@
   (:report (lambda (c stream)
              (format stream "Illegal operand count for ~A: expected ~D, got ~D"
                      (operator c) (expected c) (got c)))))
+
+(define-condition unterminated-string-literal-error (error)
+  ((str :initarg :str :initform nil :reader str))
+  (:report (lambda (c stream)
+             (format stream "Unterminated string literal: ~A" (str c)))))
+
+(defun dc-b-p (line)
+  (and (>= (length line) 5)
+       (string-equal (subseq line 0 5) "dc.b ")))
 
 (defun parse-register (reg)
   (check-type reg string)
@@ -114,6 +124,38 @@
         (error 'illegal-label-error :label token))
         (multiple-value-list (cpu/utils:split-word addr)))))
 
+(defun parse-dc-b (args)
+  "Accepts args and processed the dc.b"
+  (check-type args string)
+
+  (let ((i 0)
+        (len (length args))
+        (bytes nil))
+    (loop :while (< i len)
+          :do (cond
+                ;; Skip the delimiters
+                ((member (char args i) *delimiters*)
+                 (incf i))
+
+                ;; Process character in string
+                ((char= (char args i) #\")
+                 (incf i)
+                 (let ((end (position #\" args :start i)))
+                   (unless end
+                     (error 'unterminated-string-literal-error :str args))
+
+                   (loop :for ch :across (subseq args i end) :do (push (char-code ch) bytes))
+                   (setf i (1+ end))))
+
+                ;; Terminating character / byte literal
+                (t
+                 (let* ((end (or (position-if (lambda (c) (member c *delimiters*)) args :start i) len))
+                        (token (subseq args i end)))
+                   (push (first (encode-operand :byte token)) bytes)
+                   (setf i end)))))
+
+    (nreverse bytes)))
+
 (defun compile-instruction (operator operands)
   "Compiles an instruction into a 4-byte list."
   (let ((entry (assoc operator cpu/instruction-set:*operators*)))
@@ -143,13 +185,18 @@
   line)
 
 (defun compile-line (line)
-  (if (position #\Space line)
-    (let ((operator (subseq line 0 (position #\Space line)))
-          (operands (format-operands (subseq line (position #\Space line)))))
-      (process-operator operator
-                        (mapcar (lambda (x) (string-trim (cons #\, *white-space*) x))
-                                (uiop:split-string operands :max 3 :separator ","))))
-    (process-operator line)))
+  (flet ((trim-whitespace (x) (string-trim *delimiters* x)))
+    (cond
+      ((dc-b-p line)
+       (parse-dc-b (subseq line 5)))
+
+      ((position #\Space line)
+        (let ((operator (subseq line 0 (position #\Space line)))
+              (operands (format-operands (subseq line (position #\Space line)))))
+          (process-operator operator (mapcar #'trim-whitespace (uiop:split-string operands :max 3 :separator ",")))))
+
+      (t
+        (process-operator line)))))
 
 (defun filter-lines (lines)
   (remove-if #'uiop:emptyp
@@ -163,6 +210,9 @@
         :for line :in lines
         :if (uiop:string-suffix-p line ":")
           :do (setf (gethash (string-upcase (subseq line 0 (1- (length line)))) *labels*) addr)
+        :else :if (dc-b-p line)
+          :do (incf addr (length (parse-dc-b (subseq line 5))))
+          :and :collect line
         :else
           :do (incf addr 4)
           :and :collect line))

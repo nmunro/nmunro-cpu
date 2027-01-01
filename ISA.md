@@ -85,21 +85,21 @@ halt
 
 | Opcode | Mnemonic | Operands | Encoding | Flags (`Z C V N`) | Status | Description |
 |---|---|---|---|---|---|---|
-| `#x02` | `load` | `r_dst, [XX:Y]` | `02 r_dst XX 0Y` | `- - - -` | **Done** | Loads a 16-bit big-endian word from `:user` RAM at `[XX:Y]` and `[XX:Y]+1` into `r_dst`. |
+| `#x02` | `load` | `[XX:Y], r_dst` | `02 XX 0Y r_dst` | `- - - -` | **Done** | Loads a 16-bit big-endian word from `:user` RAM at `[XX:Y]` and `[XX:Y]+1` into `r_dst`. |
 | `#x03` | `store` | `r_src, [XX:Y]` | `03 r_src XX 0Y` | `- - - -` | **Done** | Stores `r_src` (16-bit big-endian) into `:user` RAM at `[XX:Y]` and `[XX:Y]+1`. |
-| `#x04` | `loadi` | `r_dst, word` | `04 r_dst hi lo` | `- - - -` | **Done** | Loads a 16-bit immediate literal directly into `r_dst`. |
+| `#x04` | `loadi` | `word, r_dst` | `04 hi lo r_dst` | `- - - -` | **Done** | Loads a 16-bit immediate literal directly into `r_dst`. |
 | `#x1F` | `cp` | `r_src, r_dst` | `1F r_src r_dst 00` | `- - - -` | **Done** | Copies the 16-bit value of `r_src` into `r_dst` (`r_src` unchanged). |
-| `#x29` | `lea` | `r_dst, label` | `29 r_dst hi lo` | `- - - -` | *Planned* | Load Effective Address: loads the 16-bit address of `label` into `r_dst` (pointer for iteration). |
-| `#x2A` | `loadbi` | `r_dst, r_addr` | `2A r_dst r_addr 00` | `* - - -` | *Planned* | Load Byte Indirect: reads 1 byte from `:user` RAM at address `r_addr` into `r_dst` (zero-extended) and sets `Z = 1` if byte is `0`. |
+| `#x29` | `lea` | `label, r_dst` | `29 hi lo r_dst` | `- - - -` | **Done** | Load Effective Address: loads the 16-bit address of `label` into `r_dst` (pointer for iteration). |
+| `#x2A` | `loadbi` | `r_addr, r_dst` | `2A r_addr r_dst 00` | `* - - -` | **Done** | Load Byte Indirect: reads 1 byte from `:user` RAM at address `r_addr` into `r_dst` (zero-extended) and sets `Z = 1` if byte is `0`. |
 
 ```asm
-loadi r0, #x1234        ; r0 = #x1234
+loadi #x1234, r0        ; r0 = #x1234
 store r0, [FF:0]        ; user[#xFF0..#xFF1] = #x12, #x34
-load  r15, [FF:0]       ; r15 = #x1234
+load  [FF:0], r15       ; r15 = #x1234
 
-;; Planned pointer iteration:
-lea    r0, msg          ; r0 = &msg
-loadbi r2, r0           ; r2 = user[r0] (sets Z=1 on null terminator #x00)
+;; Pointer iteration (pairs with dc.b):
+lea    msg, r0          ; r0 = &msg
+loadbi r0, r2           ; r2 = user[r0] (sets Z=1 on null terminator #x00)
 ```
 
 ---
@@ -109,18 +109,18 @@ loadbi r2, r0           ; r2 = user[r0] (sets Z=1 on null terminator #x00)
 | Opcode | Mnemonic | Operands | Encoding | Flags (`Z C V N`) | Status | Description |
 |---|---|---|---|---|---|---|
 | `#x01` | `clrscr` | `()` | `01 00 00 00` | `- - - -` | **Done** | Fills all of `:video` RAM (`#x000`–`#x7FF`) with ASCII space (`#x20`). |
-| `#x05` | `vload` | `r_dst, [XX:Y]` | `05 r_dst XX 0Y` | `- - - -` | **Done** | Reads 1 byte from `:video` RAM at `[XX:Y]` into `r_dst` (zero-extended to 16 bits). |
+| `#x05` | `vload` | `[XX:Y], r_dst` | `05 XX 0Y r_dst` | `- - - -` | **Done** | Reads 1 byte from `:video` RAM at `[XX:Y]` into `r_dst` (zero-extended to 16 bits). |
 | `#x06` | `vstore` | `r_src, [XX:Y]` | `06 r_src XX 0Y` | `- - - -` | **Done** | Writes the lower 8 bits of `r_src` to `:video` RAM at direct address `[XX:Y]`. |
 | `#x07` | `vstorei` | `r_src, r_addr` | `07 r_src r_addr 00` | `- - - -` | **Done** | Writes the lower 8 bits of `r_src` to `:video` RAM at the address held in `r_addr`. |
 
 ```asm
 clrscr
-loadi   r0, #x41        ; 'A'
+loadi   #x41, r0        ; 'A'
 vstore  r0, [00:0]      ; draw 'A' at top-left (Row 0, Col 0)
-vload   r3, [00:0]      ; r3 = #x0041
+vload   [00:0], r3      ; r3 = #x0041
 
-loadi   r1, #x80        ; solid cyan block
-loadi   r2, #x345       ; Row 10, Col 37
+loadi   #x80, r1        ; solid cyan block
+loadi   #x345, r2       ; Row 10, Col 37
 vstorei r1, r2          ; draw cyan block at video[r2]
 ```
 
@@ -147,8 +147,8 @@ vstorei r1, r2          ; draw cyan block at video[r2]
 | `#x28` | `jslte` | `label` | `28 hi lo 00` | `- - - -` | **Done** | Jump if signed `r1 <= r2` (`N != V` or `Z = 1`). |
 
 ```asm
-loadi r0, #d5
-loadi r1, #d1
+loadi #d5, r0
+loadi #d1, r1
 loop:
     sub  r0, r1, r0     ; r0 -= 1 (sets Z=1 when r0 reaches 0)
     jneq loop           ; keep looping while r0 != 0
@@ -156,7 +156,7 @@ call finish
 halt
 
 finish:
-    loadi r15, #xCAFE
+    loadi #xCAFE, r15
     ret
 ```
 
@@ -174,7 +174,7 @@ The stack occupies `:stack` (`#x800`–`#xBFF`) and grows upward from `#x800`. E
 ```asm
 my_func:
     push r7             ; preserve caller's r7 on top of return address
-    loadi r7, #d42
+    loadi #d42, r7
     add  r0, r7, r0
     pop  r7             ; restore r7 before returning
     ret
@@ -193,8 +193,8 @@ my_func:
 | `#x13` | `neg` | `r_src, r_dst` | `13 r_src r_dst 00` | `* 0 * *` | **Done** | Arithmetic negation (two's complement): `r_dst = (~r_src + 1) & #xFFFF`. Sets `V = 1` only when `r_src = #x8000` (`-32768`). |
 
 ```asm
-loadi r0, #b1100110011001100
-loadi r1, #b1010101010101010
+loadi #b1100110011001100, r0
+loadi #b1010101010101010, r1
 and   r0, r1, r2        ; r2 = #x8888
 or    r0, r1, r3        ; r3 = #xEEEE
 xor   r0, r1, r4        ; r4 = #x6666
@@ -225,8 +225,8 @@ All arithmetic wraps to 16 bits (`#xFFFF`).
 | `#x1E` | `subi` | `r_src, byte, r_dst` | `1E r_src byte r_dst` | `* * * *` | **Done** | Subtract unsigned 8-bit immediate (`0`–`255`): `r_dst = (r_src - byte) & #xFFFF`. |
 
 ```asm
-loadi r0, #d-10
-loadi r1, #d3
+loadi #d-10, r0
+loadi #d3, r1
 sdiv  r0, r1, r2        ; r2 = -4 (#xFFFC), N=1
 smod  r0, r1, r3        ; r3 = +2 (#x0002), since 3 * -4 + 2 = -10
 
@@ -246,7 +246,7 @@ Both shifts take a **signed 8-bit immediate** count (`byte`): positive shifts **
 | `#x1C` | `lsh` | `r_src, byte, r_dst` | `1C r_src byte r_dst` | `* 0 0 *` | **Done** | Logical shift: fills vacated bits with `0` in **both** directions. |
 
 ```asm
-loadi r0, #b1000000000001000   ; #x8008 (-32760 signed / 32776 unsigned)
+loadi #b1000000000001000, r0   ; #x8008 (-32760 signed / 32776 unsigned)
 ash   r0, #d-1, r1             ; r1 = #xC004 (1100000000000100, sign kept)
 lsh   r0, #d-1, r2             ; r2 = #x4004 (0100000000000100, 0-filled)
 lsh   r0, #d1,  r3             ; r3 = #x0010 (top bit dropped, 0-filled)
@@ -263,21 +263,21 @@ lsh   r0, #d1,  r3             ; r3 = #x0010 (top bit dropped, 0-filled)
 | `#x20` | `cmp` | `r1, r2` | `20 r1 r2 00` | `* * * *` | **Done** | Compares `r1` and `r2` via `r1 - r2` (updates `Z C V N`, discards result). |
 
 ```asm
-loadi r0, #d-5
-loadi r1, #d3
+loadi #d-5, r0
+loadi #d3, r1
 cmp   r0, r1            ; -5 - 3 -> N=1, V=0 (N != V)
 jslt  is_less           ; branches!
 ```
 
 ---
 
-### 4.10 Assembler Directives *(Planned)*
+### 4.10 Assembler Directives
 
 Directives are handled by `cpu/compiler` at assembly time and emit raw bytes rather than 4-byte opcodes.
 
 | Directive | Syntax | Status | Description |
 |---|---|---|---|
-| `dc.b` | `dc.b "text", #x00` | *Planned* | Emits raw ASCII string bytes and/or byte literals into `:user` RAM at the current address. |
+| `dc.b` | `dc.b "text", #x00` | **Done** | Emits raw ASCII string bytes and/or byte literals into `:user` RAM at the current address. |
 | `dc.w` | `dc.w #x1234, #b...` | *Planned* | Emits 16-bit big-endian words into `:user` RAM (useful for sprite/lookup tables). |
 
 ---
@@ -294,35 +294,32 @@ All runtime traps log to the TUI Debug Log and set the `HALT` flag:
 
 ---
 
-## 6. Complete Example: 1-Bit Sprite Renderer (`call` / `ret` / `lsh` / `vstorei`)
+## 6. Complete Example: 1-Bit Sprite Renderer (`call` / `ret` / `cp` / `cmp` / `jlt` / `addi` / `lsh` / `vstorei`)
 
 ```asm
 clrscr
 
-loadi r1, #x80                  ; cyan pixel
-loadi r3, #x8000                ; bit-15 mask
-loadi r4, #d1                   ; increment step
-loadi r5, #d80                  ; screen row stride
-loadi r13, #d0                  ; zero (for register copy)
-loadi r14, #x343                ; Row 10, Col 35
+loadi #x80, r1                  ; cyan pixel
+loadi #x8000, r3                ; bit-15 threshold
+loadi #x343, r14                ; Row 10, Col 35
 
-loadi r0, #b0010000010000000    ;   #     #
+loadi #b0010000010000000, r0    ;   #     #
 call  draw_row
-loadi r0, #b0111000111000000    ;  ###   ###
+loadi #b0111000111000000, r0    ;  ###   ###
 call  draw_row
 halt
 
 draw_row:
-    add     r14, r13, r2        ; cursor = row start
+    cp      r14, r2             ; cursor = row start
 bit_loop:
-    and     r0, r3, r7          ; test MSB (Z=1 if 0)
-    jeq     skip_pixel
+    cmp     r0, r3              ; bit 15 is 0 when unsigned r0 < #x8000
+    jlt     skip_pixel
     vstorei r1, r2              ; draw cyan pixel
 skip_pixel:
-    add     r2, r4, r2          ; cursor += 1
+    addi    r2, #d1, r2         ; cursor += 1
     lsh     r0, #d1, r0         ; next bit (Z=1 when no 1-bits left)
     jneq    bit_loop
-    add     r14, r5, r14        ; next row += 80
+    addi    r14, #d80, r14      ; next row += 80
     ret
 ```
 
@@ -333,7 +330,7 @@ skip_pixel:
 ```sh
 make                    # Compile any out-of-date bin/*.asm -> bin/*.bin
 make rebuild            # Clean and recompile all bin/*.asm in one SBCL session
-make run-hello-world2   # Compile (if needed) and run bin/hello-world2.bin
+make run-hello-world    # Compile (if needed) and run bin/hello-world.bin
 make run                # Boot CPU with no program
 make clean              # Remove all bin/*.bin files
 make test               # Run Rove test suite

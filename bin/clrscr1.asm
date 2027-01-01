@@ -1,3 +1,3 @@
-loadi r0, #xFF
+loadi #xFF, r0
 clrscr
 halt
