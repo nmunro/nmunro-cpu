@@ -92,7 +92,7 @@
     res))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :add)) arg1 arg2 arg3)
-  "Adds the data in two registers"
+  "add <r1>, <r2>, <r_dst> -- Adds two registers (r_dst = r1 + r2)"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (integer 0 15))
@@ -104,7 +104,7 @@
     (cpu/register:set-value reg (%add core val1 val2))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :sub)) arg1 arg2 arg3)
-  "Subtracts the data in two registers"
+  "sub <r1>, <r2>, <r_dst> -- Subtracts two registers (r_dst = r1 - r2)"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (integer 0 15))
@@ -116,7 +116,7 @@
     (cpu/register:set-value reg (%add core val1 (%ones-complement val2 (cpu/core:register-width core)) :carry 1))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :mul)) arg1 arg2 arg3)
-  "Multiplies the data in two registers"
+  "mul <r1>, <r2>, <r_dst> -- Multiplies two registers (r_dst = r1 * r2)"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (integer 0 15))
@@ -134,7 +134,7 @@
     (cpu/register:set-value reg wrapped)))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :div)) arg1 arg2 arg3)
-  "Unsigned division arg1 by arg2 and stores the quotient in arg3"
+  "div <r1>, <r2>, <r_dst> -- Unsigned division quotient (r_dst = r1 / r2)"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (integer 0 15))
@@ -146,7 +146,7 @@
     (cpu/register:set-value reg (%div core val1 val2 #'floor))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :sdiv)) arg1 arg2 arg3)
-  "Signed division arg1 by arg2 and stores the quotient in arg3"
+  "sdiv <r1>, <r2>, <r_dst> -- Signed floored division quotient (r_dst = r1 / r2)"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (integer 0 15))
@@ -158,7 +158,7 @@
     (cpu/register:set-value reg (%div core val1 val2 #'floor :signed t))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :mod)) arg1 arg2 arg3)
-  "Unsigned mod arg1 by arg2 and stores the remainder in arg3"
+  "mod <r1>, <r2>, <r_dst> -- Unsigned remainder (r_dst = r1 mod r2)"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (integer 0 15))
@@ -170,7 +170,7 @@
     (cpu/register:set-value reg (%div core val1 val2 #'mod))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :smod)) arg1 arg2 arg3)
-  "Signed mod arg1 by arg2 and stores the remainder in arg3"
+  "smod <r1>, <r2>, <r_dst> -- Signed floored remainder (r_dst = r1 mod r2)"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (integer 0 15))
@@ -182,7 +182,7 @@
     (cpu/register:set-value reg (%div core val1 val2 #'mod :signed t))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :ash)) arg1 arg2 arg3)
-  "Arithmetic shift"
+  "ash <r_src>, <sbyte>, <r_dst> -- Arithmetic shift by signed 8-bit immediate (-128..127)"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (unsigned-byte 8))
@@ -192,7 +192,7 @@
     (cpu/register:set-value dest (%shift core arg1 arg2 :signed t))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :lsh)) arg1 arg2 arg3)
-  "Logical shift"
+  "lsh <r_src>, <sbyte>, <r_dst> -- Logical shift by signed 8-bit immediate (-128..127)"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (unsigned-byte 8))
@@ -202,9 +202,8 @@
     (cpu/register:set-value dest (%shift core arg1 arg2))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :not)) arg1 arg2 arg3)
-  "Bitwise not"
-  (declare (ignore op))
-  (declare (ignore arg3))
+  "not <r_src>, <r_dst> -- Bitwise one's complement (r_dst = ~r_src)"
+  (declare (ignore op arg3))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (integer 0 15))
 
@@ -219,9 +218,8 @@
     (cpu/register:set-value dest res)))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :neg)) arg1 arg2 arg3)
-  "Arithmetic negation"
-  (declare (ignore op))
-  (declare (ignore arg3))
+  "neg <r_src>, <r_dst> -- Arithmetic two's complement negation (r_dst = -r_src)"
+  (declare (ignore op arg3))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (integer 0 15))
 
@@ -235,7 +233,7 @@
     (cpu/register:set-value dest res)))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :and)) arg1 arg2 arg3)
-  "Bitwise and"
+  "and <r1>, <r2>, <r_dst> -- Bitwise AND (r_dst = r1 & r2)"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (integer 0 15))
@@ -247,7 +245,7 @@
     (cpu/register:set-value dest (%bitwise core val1 val2 #'logand))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :or)) arg1 arg2 arg3)
-  "Bitwise or"
+  "or <r1>, <r2>, <r_dst> -- Bitwise OR (r_dst = r1 | r2)"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (integer 0 15))
@@ -259,7 +257,7 @@
     (cpu/register:set-value dest (%bitwise core val1 val2 #'logior))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :xor)) arg1 arg2 arg3)
-  "Bitwise xor"
+  "xor <r1>, <r2>, <r_dst> -- Bitwise XOR (r_dst = r1 ^ r2)"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (integer 0 15))
@@ -269,3 +267,36 @@
          (val2 (cpu/register:get-value (nth arg2 (cpu/core:registers core))))
          (dest (nth arg3 (cpu/core:registers core))))
     (cpu/register:set-value dest (%bitwise core val1 val2 #'logxor))))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :addi)) arg1 arg2 arg3)
+  "addi <r_src>, <ubyte>, <r_dst> -- Add unsigned 8-bit immediate 0..255 (r_dst = r_src + ubyte)"
+  (declare (ignore op))
+  (check-type arg1 (integer 0 15))
+  (check-type arg2 (unsigned-byte 8))
+  (check-type arg3 (integer 0 15))
+
+  (let* ((val (cpu/register:get-value (nth arg1 (cpu/core:registers core))))
+         (reg (nth arg3 (cpu/core:registers core))))
+    (cpu/register:set-value reg (%add core val arg2))))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :subi)) arg1 arg2 arg3)
+  "subi <r_src>, <ubyte>, <r_dst> -- Subtract unsigned 8-bit immediate 0..255 (r_dst = r_src - ubyte)"
+  (declare (ignore op))
+  (check-type arg1 (integer 0 15))
+  (check-type arg2 (unsigned-byte 8))
+  (check-type arg3 (integer 0 15))
+
+  (let* ((val (cpu/register:get-value (nth arg1 (cpu/core:registers core))))
+         (reg (nth arg3 (cpu/core:registers core))))
+    (cpu/register:set-value reg (%add core val (%ones-complement arg2 (cpu/core:register-width core)) :carry 1))))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :cmp)) arg1 arg2 arg3)
+  "cmp <r1>, <r2> -- Compares two registers via r1 - r2 and sets Z C V N (discards result)"
+  (declare (ignore op arg3))
+  (check-type arg1 (integer 0 15))
+  (check-type arg2 (integer 0 15))
+
+  (let* ((val1 (cpu/register:get-value (nth arg1 (cpu/core:registers core))))
+         (val2 (cpu/register:get-value (nth arg2 (cpu/core:registers core)))))
+    (%add core val1 (%ones-complement val2 (cpu/core:register-width core)) :carry 1)))
+

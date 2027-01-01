@@ -28,12 +28,19 @@
     (setf (cpu/core:sp core) new-sp)
     (cpu/utils:join-word high low)))
 
+(defun %unsigned-gte-p (core)
+  (cpu/core:carry core))
+
+(defun %signed-gte-p (core)
+  (eql (cpu/core:negative core) (cpu/core:overflow core)))
+
 (defparameter *operators*
   '((:halt . ())
     (:clrscr . ())
     (:load . (:reg :addr))
     (:store . (:reg :addr))
     (:loadi . (:reg :word))
+    (:vload . (:reg :addr))
     (:vstore . (:reg :addr))
     (:vstorei . (:reg :reg))
     (:jmp . (:label))
@@ -56,31 +63,31 @@
     (:mod . (:reg :reg :reg))
     (:smod . (:reg :reg :reg))
     (:ash . (:reg :byte :reg))
-    (:lsh . (:reg :byte :reg))))
+    (:lsh . (:reg :byte :reg))
+    (:addi . (:reg :byte :reg))
+    (:subi . (:reg :byte :reg))
+    (:cp . (:reg :reg))
+    (:cmp . (:reg :reg))
+    (:jgt . (:label))
+    (:jlt . (:label))
+    (:jgte . (:label))
+    (:jlte . (:label))
+    (:jsgt . (:label))
+    (:jsgte . (:label))
+    (:jslt . (:label))
+    (:jslte . (:label))
 
-(defparameter %*operators*
-  (list
-    :vload   ; @TODO
-    :sload  ; @TODO
-    :sstore ; @TODO
-    :eq  ; @TODO
-    :neq ; @TODO
-    :gt  ; @TODO
-    :sgt ; @TODO
-    :gte ; @TODO
-    :sgte; @TODO
-    :lt  ; @TODO
-    :slt ; @TODO
-    :lte ; @TODO
-    :slte; @TODO
-         ))
+    ;; @TODO
+    (:lea . (:reg :label))
+    (:loadbi . (:reg :reg))))
+
 
 (defmethod cpu/core:decode ((core cpu/core:cpu) (operator integer))
   (declare (ignore core))
   (car (nth operator *operators*)))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :halt)) arg1 arg2 arg3)
-  "Halts the cpu"
+  "halt -- Sets HALT flag and stops execution"
   (declare (ignore op))
   (declare (ignore arg1))
   (declare (ignore arg2))
@@ -88,7 +95,7 @@
   (setf (cpu/core:halt core) 1))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :load)) arg1 arg2 arg3)
-  "Loads 2 bytes from memory into a register: load r, [offset:cell]"
+  "load <r_dst>, [<offset>:<cell>] -- Loads 16-bit big-endian word from :user RAM into r_dst"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (unsigned-byte 8))
@@ -101,7 +108,7 @@
     (cpu/register:set-value register (cpu/utils:join-word high low))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :loadi)) arg1 arg2 arg3)
-  "Loads a value immediately into a register"
+  "loadi <r_dst>, <word> -- Loads 16-bit immediate (arg2=hi, arg3=lo) into r_dst"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (unsigned-byte 8))
@@ -112,7 +119,7 @@
     (cpu/register:set-value register value)))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :store)) arg1 arg2 arg3)
-  "Saves from a register into 2 bytes of memory: store r0, [offset:cell]"
+  "store <r_src>, [<offset>:<cell>] -- Stores 16-bit big-endian word from r_src into :user RAM"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (unsigned-byte 8))
@@ -125,8 +132,20 @@
       (cpu/mmu:write-address (cpu/core:memory core) memory :user high)
       (cpu/mmu:write-address (cpu/core:memory core) (1+ memory) :user low))))
 
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :vload)) arg1 arg2 arg3)
+  "vload <r_dst>, [<offset>:<cell>] -- Loads 1 byte from :video RAM into r_dst (zero-extended)"
+  (declare (ignore op))
+  (check-type arg1 (integer 0 15))
+  (check-type arg2 (unsigned-byte 8))
+  (check-type arg3 (integer 0 15))
+
+  (let* ((register (nth arg1 (cpu/core:registers core)))
+         (memory (cpu/mmu:read-address (cpu/core:memory core) (logior (ash arg2 4) arg3) :video)))
+    (cpu/register:set-value register memory)))
+
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :vstore)) arg1 arg2 arg3)
-  "Stores the lower 8 bits of a register into the memory address"
+  "vstore <r_src>, [<offset>:<cell>] -- Writes lower 8 bits of r_src to :video RAM"
   (declare (ignore op))
   (check-type arg1 (integer 0 15))
   (check-type arg2 (unsigned-byte 8))
@@ -140,7 +159,7 @@
       (cpu/mmu:write-address (cpu/core:memory core) memory :video low))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :vstorei)) arg1 arg2 arg3)
-  "Writes the lower 8 bits of register1 into the address stored in register2, can ignore arg3 since a register is 1 byte"
+  "vstorei <r_src>, <r_addr> -- Writes lower 8 bits of r_src to :video RAM at address in r_addr"
   (declare (ignore op))
   (declare (ignore arg3))
   (check-type arg1 (integer 0 15))
@@ -154,7 +173,7 @@
       (cpu/mmu:write-address (cpu/core:memory core) r2 :video low))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :clrscr)) arg1 arg2 arg3)
-  "Clears the screen"
+  "clrscr -- Fills :video RAM (#x000..#x7FF) with ASCII space (#x20)"
   (declare (ignore op))
   (declare (ignore arg1))
   (declare (ignore arg2))
@@ -164,7 +183,7 @@
         :do (cpu/mmu:write-address (cpu/core:memory core) x :video #x20)))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :jmp)) arg1 arg2 arg3)
-  "Unconditional jump"
+  "jmp <label> -- Unconditional jump (PC = join-word(arg1, arg2))"
   (declare (ignore op))
   (declare (ignore arg3))
   (check-type arg1 (unsigned-byte 8))
@@ -173,7 +192,7 @@
   (setf (cpu/core:pc core) (cpu/utils:join-word arg1 arg2)))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :jeq)) arg1 arg2 arg3)
-  "Jump if zero"
+  "jeq <label> -- Jump to label if Z = 1 (arg1=hi, arg2=lo)"
   (declare (ignore op))
   (declare (ignore arg3))
   (check-type arg1 (unsigned-byte 8))
@@ -183,7 +202,7 @@
     (setf (cpu/core:pc core) (cpu/utils:join-word arg1 arg2))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :jneq)) arg1 arg2 arg3)
-  "Jump if not zero"
+  "jneq <label> -- Jump to label if Z = 0 (arg1=hi, arg2=lo)"
   (declare (ignore op))
   (declare (ignore arg3))
   (check-type arg1 (unsigned-byte 8))
@@ -192,8 +211,92 @@
   (unless (cpu/core:zero core)
     (setf (cpu/core:pc core) (cpu/utils:join-word arg1 arg2))))
 
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :jgt)) arg1 arg2 arg3)
+  "jgt <label> -- Jump to label if Z = 0 and C = 1 (arg1=hi, arg2=lo)"
+  (declare (ignore op))
+  (declare (ignore arg3))
+  (check-type arg1 (unsigned-byte 8))
+  (check-type arg2 (unsigned-byte 8))
+
+  ;; Remember if Z = 0 we have to `NOT` it to ensure `and` works
+  (when (and (%unsigned-gte-p core) (not (cpu/core:zero core)))
+    (setf (cpu/core:pc core) (cpu/utils:join-word arg1 arg2))))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :jlt)) arg1 arg2 arg3)
+  "jlt <label> -- Jump to label if Z = 0 and C = 0"
+  (declare (ignore op))
+  (declare (ignore arg3))
+  (check-type arg1 (unsigned-byte 8))
+  (check-type arg2 (unsigned-byte 8))
+
+  ;; Strictly speaking checking zero isn't required but it is more explicit
+  (unless (or (%unsigned-gte-p core) (cpu/core:zero core))
+    (setf (cpu/core:pc core) (cpu/utils:join-word arg1 arg2))))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :jgte)) arg1 arg2 arg3)
+  "jgte <label> -- Jump to label if C = 1"
+  (declare (ignore op))
+  (declare (ignore arg3))
+  (check-type arg1 (unsigned-byte 8))
+  (check-type arg2 (unsigned-byte 8))
+
+  (when (%unsigned-gte-p core)
+    (setf (cpu/core:pc core) (cpu/utils:join-word arg1 arg2))))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :jlte)) arg1 arg2 arg3)
+  "jlte <label> -- Jump to label if C = 0 or Z = 1"
+  (declare (ignore op))
+  (declare (ignore arg3))
+  (check-type arg1 (unsigned-byte 8))
+  (check-type arg2 (unsigned-byte 8))
+
+  (when (or (not (%unsigned-gte-p core)) (cpu/core:zero core))
+    (setf (cpu/core:pc core) (cpu/utils:join-word arg1 arg2))))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :jsgt)) arg1 arg2 arg3)
+  "jsgt <label> -- Jump to label if signed r1 > r2 (Z = 0 and N = V; arg1=hi, arg2=lo)"
+  (declare (ignore op))
+  (declare (ignore arg3))
+  (check-type arg1 (unsigned-byte 8))
+  (check-type arg2 (unsigned-byte 8))
+
+  ;; Remember if Z = 0 we have to `NOT` it to ensure `and` works
+  (when (and (%signed-gte-p core) (not (cpu/core:zero core)))
+    (setf (cpu/core:pc core) (cpu/utils:join-word arg1 arg2))))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :jslt)) arg1 arg2 arg3)
+  "jslt <label> -- Jump to label if signed r1 < r2 (Z = 0 and N != V; arg1=hi, arg2=lo)"
+  (declare (ignore op))
+  (declare (ignore arg3))
+  (check-type arg1 (unsigned-byte 8))
+  (check-type arg2 (unsigned-byte 8))
+
+  ;; Strictly speaking checking zero isn't required but it is more explicit
+  (unless (or (%signed-gte-p core) (cpu/core:zero core))
+    (setf (cpu/core:pc core) (cpu/utils:join-word arg1 arg2))))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :jsgte)) arg1 arg2 arg3)
+  "jsgte <label> -- Jump to label if signed r1 >= r2 (N = V; arg1=hi, arg2=lo)"
+  (declare (ignore op))
+  (declare (ignore arg3))
+  (check-type arg1 (unsigned-byte 8))
+  (check-type arg2 (unsigned-byte 8))
+
+  (when (%signed-gte-p core)
+    (setf (cpu/core:pc core) (cpu/utils:join-word arg1 arg2))))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :jslte)) arg1 arg2 arg3)
+  "jslte <label> -- Jump to label if signed r1 <= r2 (N != V or Z = 1; arg1=hi, arg2=lo)"
+  (declare (ignore op))
+  (declare (ignore arg3))
+  (check-type arg1 (unsigned-byte 8))
+  (check-type arg2 (unsigned-byte 8))
+
+  (when (or (not (%signed-gte-p core)) (cpu/core:zero core))
+    (setf (cpu/core:pc core) (cpu/utils:join-word arg1 arg2))))
+
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :call)) arg1 arg2 arg3)
-  "Jump to the label and push the current address to the stack"
+  "call <label> -- Pushes PC onto :stack and jumps to label (arg1=hi, arg2=lo)"
   (declare (ignore op arg3))
   (check-type arg1 (unsigned-byte 8))
   (check-type arg1 (unsigned-byte 8))
@@ -202,25 +305,34 @@
   (setf (cpu/core:pc core) (cpu/utils:join-word arg1 arg2)))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :ret)) arg1 arg2 arg3)
-  "Return to address popped from the stack"
+  "ret -- Pops return address from :stack into PC"
   (declare (ignore op arg1 arg2 arg3))
 
   (setf (cpu/core:pc core) (%pop-word core)))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :push)) arg1 arg2 arg3)
-  "Push to the stack"
+  "push <r_src> -- Pushes 16-bit value of r_src onto :stack (SP += 2)"
   (declare (ignore op arg2 arg3))
   (check-type arg1 (integer 0 15))
 
   (%push-word core (cpu/register:get-value (nth arg1 (cpu/core:registers core)))))
 
-
 (defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :pop)) arg1 arg2 arg3)
-  "Pop from the stack"
+  "pop <r_dst> -- Pops 16-bit word from :stack into r_dst (SP -= 2)"
   (declare (ignore op arg2 arg3))
   (check-type arg1 (integer 0 15))
 
   (cpu/register:set-value (nth arg1 (cpu/core:registers core)) (%pop-word core)))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :cp)) arg1 arg2 arg3)
+  "cp <r_src>, <r_dst> -- Copies 16-bit value from r_src into r_dst (r_src unchanged)"
+  (declare (ignore op arg3))
+  (check-type arg1 (integer 0 15))
+  (check-type arg2 (integer 0 15))
+
+  (let ((src (nth arg1 (cpu/core:registers core)))
+        (dest (nth arg2 (cpu/core:registers core))))
+    (cpu/register:set-value dest (cpu/register:get-value src))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) op arg1 arg2 arg3)
   (declare (ignore arg1))
