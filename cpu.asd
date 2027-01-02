@@ -6,8 +6,7 @@
                :arrow-macros)
   :components ((:module "src"
                 :components
-                ((:file "utils")
-                 (:file "register")
+                ((:file "register")
                  (:file "memory")
                  (:file "mmu")
                  (:file "core")

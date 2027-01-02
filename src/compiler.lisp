@@ -115,7 +115,7 @@
   (:method ((kind (eql :word)) (token string))
     (declare (ignore kind))
 
-    (multiple-value-list (cpu/utils:split-word (parse-literal token))))
+    (multiple-value-list (cpu/instruction-set:split-word (parse-literal token))))
 
   (:method ((kind (eql :label)) (token string))
     (declare (ignore kind))
@@ -123,7 +123,7 @@
     (let ((addr (gethash (string-upcase token) *labels*)))
       (if (null addr)
         (error 'illegal-label-error :label token))
-        (multiple-value-list (cpu/utils:split-word addr)))))
+        (multiple-value-list (cpu/instruction-set:split-word addr)))))
 
 (defun parse-dc-b (args)
   "Accepts args and processed the dc.b"
@@ -180,10 +180,6 @@
 
 (defun process-operator (operator &optional operands)
   (compile-instruction (intern (string-upcase operator) :keyword) operands))
-
-(defun normalize-line (line)
-  ;; @TODO: Need to capture labels, intentation etc, but for now it just passes through
-  line)
 
 (defun compile-line (line)
   (flet ((trim-whitespace (x) (string-trim *delimiters* x)))
@@ -243,5 +239,5 @@
   (with-open-file (s (make-pathname :type "bin" :defaults program) :direction :output :if-exists :supersede :element-type '(unsigned-byte 8))
     (let ((lines (-> program uiop:read-file-lines filter-lines partition-section extract-labels)))
       (dolist (line lines)
-        (dolist (byte (compile-line (normalize-line line)))
+        (dolist (byte (compile-line line))
           (write-byte byte s))))))

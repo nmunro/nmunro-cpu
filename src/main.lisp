@@ -8,6 +8,7 @@
 (defparameter *video-bg-pair* 1)
 (defparameter *debug-log* nil)
 (defparameter *debug-log-limit* 64)
+(defparameter *toggle-key* (code-char #x14))
 
 (defun log-message (control-string &rest args)
   "Append a formatted message to *DEBUG-LOG*, keeping up to *DEBUG-LOG-LIMIT* entries."
@@ -252,7 +253,7 @@
                          (format-user-row left-addr))))
           (charms:write-string-at-point win line (+ left 2) y))))))
 
-(defun main (&optional program &key (refresh-rate 32))
+(defun main (&key program (refresh-rate 32))
   (setf *debug-log* nil)
   (setf *cpu* (make-instance 'cpu/core:cpu :registers (cpu/register:make-registers 16) :memory (cpu/memory:make-memory)))
   (cpu/rom:init *cpu* program)
@@ -328,7 +329,12 @@
 
               (let ((ch (charms:get-char active-win :ignore-error t)))
                 (cond
-                  ((member ch '(#\q #\Q)) (return))
+                  ((eql ch *toggle-key*)
+                    (log-message "Log: ~s" ch))
+
+                  ((member ch '(#\q #\Q))
+                   (return))
+
                   ((eql ch #\Tab)
                    (setf active-idx (- 1 active-idx))
                    ;; Clear screen so old characters from the previous window don't linger

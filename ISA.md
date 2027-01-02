@@ -88,9 +88,10 @@ halt
 | `#x02` | `load` | `[XX:Y], r_dst` | `02 XX 0Y r_dst` | `- - - -` | **Done** | Loads a 16-bit big-endian word from `:user` RAM at `[XX:Y]` and `[XX:Y]+1` into `r_dst`. |
 | `#x03` | `store` | `r_src, [XX:Y]` | `03 r_src XX 0Y` | `- - - -` | **Done** | Stores `r_src` (16-bit big-endian) into `:user` RAM at `[XX:Y]` and `[XX:Y]+1`. |
 | `#x04` | `loadi` | `word, r_dst` | `04 hi lo r_dst` | `- - - -` | **Done** | Loads a 16-bit immediate literal directly into `r_dst`. |
-| `#x1F` | `cp` | `r_src, r_dst` | `1F r_src r_dst 00` | `- - - -` | **Done** | Copies the 16-bit value of `r_src` into `r_dst` (`r_src` unchanged). |
-| `#x29` | `lea` | `label, r_dst` | `29 hi lo r_dst` | `- - - -` | **Done** | Load Effective Address: loads the 16-bit address of `label` into `r_dst` (pointer for iteration). |
-| `#x2A` | `loadbi` | `r_addr, r_dst` | `2A r_addr r_dst 00` | `* - - -` | **Done** | Load Byte Indirect: reads 1 byte from `:user` RAM at address `r_addr` into `r_dst` (zero-extended) and sets `Z = 1` if byte is `0`. |
+| `#x1F` | `copy` | `r_src, r_dst` | `1F r_src r_dst 00` | `- - - -` | **Done** | Copies the 16-bit value of `r_src` into `r_dst` (`r_src` unchanged). |
+| `#x20` | `swap` | `r1, r2` | `20 r1 r2 00` | `- - - -` | **Done** | Swaps the 16-bit values of `r1` and `r2`. |
+| `#x2A` | `lea` | `label, r_dst` | `2A hi lo r_dst` | `- - - -` | **Done** | Load Effective Address: loads the 16-bit address of `label` into `r_dst` (pointer for iteration). |
+| `#x2B` | `loadbi` | `r_addr, r_dst` | `2B r_addr r_dst 00` | `* - - -` | **Done** | Load Byte Indirect: reads 1 byte from `:user` RAM at address `r_addr` into `r_dst` (zero-extended) and sets `Z = 1` if byte is `0`. |
 
 ```asm
 loadi #x1234, r0        ; r0 = #x1234
@@ -137,14 +138,14 @@ vstorei r1, r2          ; draw cyan block at video[r2]
 | `#x0A` | `jneq` | `label` | `0A hi lo 00` | `- - - -` | **Done** | Jump if not equal / non-zero: `PC = label` when `Z = 0`. |
 | `#x0B` | `call` | `label` | `0B hi lo 00` | `- - - -` | **Done** | Pushes return `PC` onto `:stack` (`SP += 2`), then sets `PC = label`. |
 | `#x0C` | `ret` | `()` | `0C 00 00 00` | `- - - -` | **Done** | Pops 16-bit return address from `:stack` (`SP -= 2`) into `PC`. |
-| `#x21` | `jgt` | `label` | `21 hi lo 00` | `- - - -` | **Done** | Jump if unsigned `r1 > r2` (`C = 1` and `Z = 0`). |
-| `#x22` | `jlt` | `label` | `22 hi lo 00` | `- - - -` | **Done** | Jump if unsigned `r1 < r2` (`C = 0` and `Z = 0`). |
-| `#x23` | `jgte` | `label` | `23 hi lo 00` | `- - - -` | **Done** | Jump if unsigned `r1 >= r2` (`C = 1`). |
-| `#x24` | `jlte` | `label` | `24 hi lo 00` | `- - - -` | **Done** | Jump if unsigned `r1 <= r2` (`C = 0` or `Z = 1`). |
-| `#x25` | `jsgt` | `label` | `25 hi lo 00` | `- - - -` | **Done** | Jump if signed `r1 > r2` (`N = V` and `Z = 0`). |
-| `#x26` | `jsgte` | `label` | `26 hi lo 00` | `- - - -` | **Done** | Jump if signed `r1 >= r2` (`N = V`). |
-| `#x27` | `jslt` | `label` | `27 hi lo 00` | `- - - -` | **Done** | Jump if signed `r1 < r2` (`N != V` and `Z = 0`). |
-| `#x28` | `jslte` | `label` | `28 hi lo 00` | `- - - -` | **Done** | Jump if signed `r1 <= r2` (`N != V` or `Z = 1`). |
+| `#x22` | `jgt` | `label` | `22 hi lo 00` | `- - - -` | **Done** | Jump if unsigned `r1 > r2` (`C = 1` and `Z = 0`). |
+| `#x23` | `jlt` | `label` | `23 hi lo 00` | `- - - -` | **Done** | Jump if unsigned `r1 < r2` (`C = 0` and `Z = 0`). |
+| `#x24` | `jgte` | `label` | `24 hi lo 00` | `- - - -` | **Done** | Jump if unsigned `r1 >= r2` (`C = 1`). |
+| `#x25` | `jlte` | `label` | `25 hi lo 00` | `- - - -` | **Done** | Jump if unsigned `r1 <= r2` (`C = 0` or `Z = 1`). |
+| `#x26` | `jsgt` | `label` | `26 hi lo 00` | `- - - -` | **Done** | Jump if signed `r1 > r2` (`N = V` and `Z = 0`). |
+| `#x27` | `jsgte` | `label` | `27 hi lo 00` | `- - - -` | **Done** | Jump if signed `r1 >= r2` (`N = V`). |
+| `#x28` | `jslt` | `label` | `28 hi lo 00` | `- - - -` | **Done** | Jump if signed `r1 < r2` (`N != V` and `Z = 0`). |
+| `#x29` | `jslte` | `label` | `29 hi lo 00` | `- - - -` | **Done** | Jump if signed `r1 <= r2` (`N != V` or `Z = 1`). |
 
 ```asm
 loadi #d5, r0
@@ -260,7 +261,7 @@ lsh   r0, #d1,  r3             ; r3 = #x0010 (top bit dropped, 0-filled)
 
 | Opcode | Mnemonic | Operands | Encoding | Flags (`Z C V N`) | Status | Description |
 |---|---|---|---|---|---|---|
-| `#x20` | `cmp` | `r1, r2` | `20 r1 r2 00` | `* * * *` | **Done** | Compares `r1` and `r2` via `r1 - r2` (updates `Z C V N`, discards result). |
+| `#x21` | `cmp` | `r1, r2` | `21 r1 r2 00` | `* * * *` | **Done** | Compares `r1` and `r2` via `r1 - r2` (updates `Z C V N`, discards result). |
 
 ```asm
 loadi #d-5, r0
@@ -296,7 +297,7 @@ All runtime traps log to the TUI Debug Log and set the `HALT` flag:
 
 ---
 
-## 6. Complete Example: 1-Bit Sprite Renderer (`call` / `ret` / `cp` / `cmp` / `jlt` / `addi` / `lsh` / `vstorei`)
+## 6. Complete Example: 1-Bit Sprite Renderer (`call` / `ret` / `copy` / `cmp` / `jlt` / `addi` / `lsh` / `vstorei`)
 
 ```asm
 clrscr
@@ -312,7 +313,7 @@ call  draw_row
 halt
 
 draw_row:
-    cp      r14, r2             ; cursor = row start
+    copy    r14, r2             ; cursor = row start
 bit_loop:
     cmp     r0, r3              ; bit 15 is 0 when unsigned r0 < #x8000
     jlt     skip_pixel

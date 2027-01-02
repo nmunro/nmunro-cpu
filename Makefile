@@ -25,7 +25,7 @@ clean:
 
 run-%: bin/%.bin
 	@echo "Running $<"
-	@$(SBCL) --eval '(asdf:load-system :cpu)' --eval '(cpu:main #p"$<")' --quit
+	@$(SBCL) --eval '(asdf:load-system :cpu)' --eval '(cpu:main :program #p"$<")' --quit
 
 run:
 ifdef PROG

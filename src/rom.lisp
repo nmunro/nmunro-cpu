@@ -4,15 +4,23 @@
 
 (in-package #:cpu/rom)
 
+(defun encode-bg-pixels (str)
+  "Convert a string into video bytes where #\\# becomes #x80 (solid background block)."
+  (map 'vector (lambda (ch) (if (char= ch #\#) #x80 (char-code ch))) str))
+
+(defun encode-bg-text (str)
+  "Convert a string into video bytes with bit 7 (#x80) set for highlighted text."
+  (map 'vector (lambda (ch) (logior (char-code ch) #x80)) str))
+
 (defparameter *boot-logo*
   (list
-   (cpu/utils:encode-bg-pixels "##  # #   # #   # ##  # ####   ###     #### ####  #   #")
-   (cpu/utils:encode-bg-pixels "### # ## ## #   # ### # #   # #   #   #     #   # #   #")
-   (cpu/utils:encode-bg-pixels "# ### # # # #   # # ### ####  #   #   #     ####  #   #")
-   (cpu/utils:encode-bg-pixels "#  ## #   # #   # #  ## #  #  #   #   #     #     #   #")
-   (cpu/utils:encode-bg-pixels "#   # #   #  ###  #   # #   #  ###     #### #      ### ")
-   (cpu/utils:encode-bg-pixels "                                                       ")
-   (cpu/utils:encode-bg-text   "              NMunro 16-bit Teaching CPU               ")))
+   (encode-bg-pixels "##  # #   # #   # ##  # ####   ###     #### ####  #   #")
+   (encode-bg-pixels "### # ## ## #   # ### # #   # #   #   #     #   # #   #")
+   (encode-bg-pixels "# ### # # # #   # # ### ####  #   #   #     ####  #   #")
+   (encode-bg-pixels "#  ## #   # #   # #  ## #  #  #   #   #     #     #   #")
+   (encode-bg-pixels "#   # #   #  ###  #   # #   #  ###     #### #      ### ")
+   (encode-bg-pixels "                                                       ")
+   (encode-bg-text   "              NMunro 16-bit Teaching CPU               ")))
 
 (defparameter *line-offsets* (list #x000 #x050 #x0A0 #x0F0
                                    #x140 #x190 #x1E0 #x230

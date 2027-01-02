@@ -22,7 +22,8 @@
 (defparameter *carry-flag* 1)
 (defparameter *overflow-flag* 2)
 (defparameter *negative-flag* 3)
-(defparameter *halt-flag* 8)
+(defparameter *irq-flag* 4)
+(defparameter *halt-flag* 5)
 
 (defclass cpu ()
   ((registers       :initarg :registers :initform (error "Must provide registers") :reader registers)

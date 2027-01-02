@@ -54,7 +54,7 @@ print_done:
 ;; Subroutine: draws 16-bit bitmap in r0 starting at video address r14,
 ;; then advances r14 down by one screen row (80 columns).
 draw_row:
-    cp      r14, r2             ; r2 = current row cursor
+    copy    r14, r2             ; r2 = current row cursor
 
 bit_loop:
     cmp     r0, r3              ; bit 15 is 0 when unsigned r0 < #x8000
