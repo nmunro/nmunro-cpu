@@ -93,7 +93,11 @@
     (:jslt . (:label))
     (:jslte . (:label))
     (:lea . (:label :reg))
-    (:loadbi . (:reg :reg))))
+    (:loadbi . (:reg :reg))
+    (:jc . (:label))
+    (:jnc . (:label))
+    (:jo . (:label))
+    (:jno . (:label))))
 
 (defmethod cpu/core:decode ((core cpu/core:cpu) (operator integer))
   (declare (ignore core))
@@ -377,6 +381,42 @@
          (val2 (cpu/register:get-value reg2)))
     (cpu/register:set-value reg1 val2)
     (cpu/register:set-value reg2 val1)))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :jo)) arg1 arg2 arg3)
+  "jo <label> -- Jumps if O = 1"
+  (declare (ignore op arg3))
+  (check-type arg1 (unsigned-byte 8))
+  (check-type arg2 (unsigned-byte 8))
+
+  (when (cpu/core:overflow core)
+    (setf (cpu/core:pc core) (join-word arg1 arg2))))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :jno)) arg1 arg2 arg3)
+  "jno <label> -- Jumps if O != 1"
+  (declare (ignore op arg3))
+  (check-type arg1 (unsigned-byte 8))
+  (check-type arg2 (unsigned-byte 8))
+
+  (when (not (cpu/core:overflow core))
+    (setf (cpu/core:pc core) (join-word arg1 arg2))))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :jc)) arg1 arg2 arg3)
+  "jc <label> -- Jumps if C = 1"
+  (declare (ignore op arg3))
+  (check-type arg1 (unsigned-byte 8))
+  (check-type arg2 (unsigned-byte 8))
+
+  (when (cpu/core:carry core)
+    (setf (cpu/core:pc core) (join-word arg1 arg2))))
+
+(defmethod cpu/core:execute ((core cpu/core:cpu) (op (eql :jnc)) arg1 arg2 arg3)
+  "jnc <label> -- Jumps if C != 1"
+  (declare (ignore op arg3))
+  (check-type arg1 (unsigned-byte 8))
+  (check-type arg2 (unsigned-byte 8))
+
+  (when (not (cpu/core:carry core))
+    (setf (cpu/core:pc core) (join-word arg1 arg2))))
 
 (defmethod cpu/core:execute ((core cpu/core:cpu) op arg1 arg2 arg3)
   (declare (ignore arg1))

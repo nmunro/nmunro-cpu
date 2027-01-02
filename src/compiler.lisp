@@ -236,8 +236,41 @@
 (defun process (program)
   (setf *labels* (make-hash-table :test #'equal))
 
-  (with-open-file (s (make-pathname :type "bin" :defaults program) :direction :output :if-exists :supersede :element-type '(unsigned-byte 8))
-    (let ((lines (-> program uiop:read-file-lines filter-lines partition-section extract-labels)))
-      (dolist (line lines)
-        (dolist (byte (compile-line line))
-          (write-byte byte s))))))
+  (let ((current-line nil))
+    (flet ((report-error (c)
+             (if current-line
+                 (format *error-output* "~&Compile error in ~A on ~S: ~A~%" program current-line c)
+                 (format *error-output* "~&Compile error in ~A: ~A~%" program c))))
+      (handler-case
+          (let* ((lines (-> program uiop:read-file-lines filter-lines partition-section extract-labels))
+                 (bytes (loop :for line :in lines :do (setf current-line line) :nconc (compile-line line))))
+            (with-open-file (s (make-pathname :type "bin" :defaults program) :direction :output :if-exists :supersede :element-type '(unsigned-byte 8))
+              (dolist (byte bytes)
+                (write-byte byte s))))
+
+        (illegal-label-error (c)
+          (report-error c))
+
+        (illegal-register-error (c)
+          (report-error c))
+
+        (illegal-memory-address-error (c)
+          (report-error c))
+
+        (illegal-literal-error (c)
+          (report-error c))
+
+        (illegal-operand-count-error (c)
+          (report-error c))
+
+        (unterminated-string-literal-error (c)
+          (report-error c))
+
+        (cpu/instruction-set:illegal-instruction-error (c)
+          (report-error c))
+
+        (parse-error (c)
+          (report-error c))
+
+        (file-error (c)
+          (report-error c))))))
